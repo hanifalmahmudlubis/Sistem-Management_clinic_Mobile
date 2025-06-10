@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "811837884246",
+    "project_id": "projectcrudhanif",
+    "storage_bucket": "projectcrudhanif.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811837884246:android:dd905dd93951d77faa38f7",
+        "android_client_info": {
+          "package_name": "com.example.projectcrudhanif"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPIeVhPNkdEWmovEmPQL_w3LomW4-nveM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811837884246:android:0d1b9a2e89efda08aa38f7",
+        "android_client_info": {
+          "package_name": "com.polmed.projectcrudhanif"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPIeVhPNkdEWmovEmPQL_w3LomW4-nveM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

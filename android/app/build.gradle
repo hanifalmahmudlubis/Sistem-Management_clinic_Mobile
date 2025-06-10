@@ -1,0 +1,48 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+    id "com.google.gms.google-services"  // Tambahkan ini
+}
+
+android {
+    namespace = "com.example.projectcrudhanif"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_1_8
+    }
+
+    defaultConfig {
+        applicationId = "com.example.projectcrudhanif"
+        // Tetapkan nilai spesifik untuk minSdk, jangan gunakan flutter.minSdkVersion
+        minSdk = 21  // Firebase membutuhkan minimal 21
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+        multiDexEnabled = true  // Tambahkan ini untuk menghindari masalah dengan jumlah metode
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    // Tambahkan dependensi yang diperlukan
+    implementation platform('com.google.firebase:firebase-bom:32.0.0')
+    implementation 'androidx.multidex:multidex:2.0.1'  // Untuk mengatasi masalah multidex
+}
