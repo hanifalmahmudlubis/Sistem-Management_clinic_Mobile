@@ -20,56 +20,83 @@ const clinicColors = <int, String>{
   0xFF334155: 'Abu Gelap',
 };
 
+/// Tema minimalis: latar polos, permukaan abu sangat muda tanpa border,
+/// warna klinik hanya untuk aksi utama & elemen terpilih.
 ThemeData buildTheme(Color seed, Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness, primary: brightness == Brightness.light ? seed : null);
-  final radius = BorderRadius.circular(14);
+  final light = brightness == Brightness.light;
+  final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness, primary: light ? seed : null);
+  final bg = light ? Colors.white : scheme.surface;
+  final soft = light ? const Color(0xFFF3F5F7) : scheme.surfaceContainer;
+  final radius = BorderRadius.circular(12);
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: brightness == Brightness.light ? const Color(0xFFF5F8FA) : scheme.surface,
-    appBarTheme: AppBarTheme(
-      centerTitle: false,
-      backgroundColor: brightness == Brightness.light ? const Color(0xFFF5F8FA) : scheme.surface,
-      surfaceTintColor: Colors.transparent,
-    ),
+    scaffoldBackgroundColor: bg,
+    appBarTheme: AppBarTheme(centerTitle: false, backgroundColor: bg, surfaceTintColor: Colors.transparent, scrolledUnderElevation: 0),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
+      color: soft,
+      shape: RoundedRectangleBorder(borderRadius: radius),
     ),
+    // Field ber-outline tipis: label mengambang tetap terbaca di dalam notch.
     inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: scheme.surfaceContainerLowest,
       border: OutlineInputBorder(borderRadius: radius),
       enabledBorder: OutlineInputBorder(
         borderRadius: radius,
         borderSide: BorderSide(color: scheme.outlineVariant),
       ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 50),
+        minimumSize: const Size(64, 48),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 50),
+        minimumSize: const Size(64, 48),
         shape: RoundedRectangleBorder(borderRadius: radius),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
-    listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2)),
-    navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surfaceContainerLowest, indicatorColor: scheme.primaryContainer),
+    chipTheme: ChipThemeData(
+      showCheckmark: false,
+      side: BorderSide.none,
+      backgroundColor: soft,
+      selectedColor: scheme.primary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant.withValues(alpha: 0.5), space: 1, thickness: 1),
+    listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: bg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 68,
+      indicatorColor: scheme.primary.withValues(alpha: 0.12),
+    ),
   );
-  // Judul AppBar mewarisi font tema (bukan TextStyle baru) agar konsisten di semua platform.
+  // Judul AppBar & label chip mewarisi font tema (bukan TextStyle baru) agar konsisten di semua platform.
   return base.copyWith(
+    chipTheme: base.chipTheme.copyWith(
+      labelStyle: base.textTheme.labelLarge?.copyWith(color: scheme.onSurface),
+      secondaryLabelStyle: base.textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
+    ),
     appBarTheme: base.appBarTheme.copyWith(
-      titleTextStyle: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
+      titleTextStyle: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurface),
     ),
   );
 }

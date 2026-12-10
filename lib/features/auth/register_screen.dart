@@ -65,19 +65,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Card(
-                  color: t.colorScheme.primaryContainer,
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        Icon(widget.asOwner ? Icons.storefront : Icons.info_outline, color: t.colorScheme.onPrimaryContainer),
+                        Icon(widget.asOwner ? Icons.storefront : Icons.info_outline, color: t.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             widget.asOwner
                                 ? 'Anda akan menjadi Pemilik klinik. Setelah daftar, bagikan kode klinik ke staf dan pasien.'
                                 : 'Minta kode klinik 6 karakter dari klinik Anda. Staf: setelah daftar, minta pemilik mengubah role Anda.',
-                            style: TextStyle(color: t.colorScheme.onPrimaryContainer),
+                            style: TextStyle(color: t.colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ],

@@ -105,19 +105,27 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => Pill(label: ApptStatus.labels[status] ?? status, color: colorOf(status));
 }
 
+/// Label status minimalis: titik warna + teks (makna tidak bergantung pada warna saja).
 class Pill extends StatelessWidget {
   const Pill({super.key, required this.label, required this.color});
   final String label;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-    child: Text(
-      label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(
+        label,
+        style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
+      ),
+    ],
   );
 }
 
@@ -131,11 +139,11 @@ class InitialsAvatar extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: c.primaryContainer,
-      foregroundColor: c.onPrimaryContainer,
+      backgroundColor: c.surfaceContainerHighest,
+      foregroundColor: c.onSurfaceVariant,
       child: Text(
         initials(name),
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: radius * 0.7),
+        style: TextStyle(fontWeight: FontWeight.w600, fontSize: radius * 0.65),
       ),
     );
   }
@@ -149,11 +157,11 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(inset ? 16 : 0, 20, inset ? 16 : 0, 8),
+    padding: EdgeInsets.fromLTRB(inset ? 16 : 0, 24, inset ? 16 : 0, 8),
     child: Row(
       children: [
         Expanded(
-          child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          child: Text(text, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         ?trailing,
       ],
@@ -174,7 +182,7 @@ class InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: t.colorScheme.primary),
+          Icon(icon, size: 20, color: t.colorScheme.onSurfaceVariant),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -191,37 +199,20 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.icon, required this.label, required this.value, required this.color, this.onTap});
-  final IconData icon;
+/// Angka ringkas (dashboard): nilai besar + label kecil, tanpa ikon dekoratif.
+class Metric extends StatelessWidget {
+  const Metric({super.key, required this.label, required this.value});
   final String label, value;
-  final Color color;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                child: Icon(icon, color: color, size: 22),
-              ),
-              const SizedBox(height: 10),
-              Text(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-              Text(label, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            ],
-          ),
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+        Text(label, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ],
     );
   }
 }

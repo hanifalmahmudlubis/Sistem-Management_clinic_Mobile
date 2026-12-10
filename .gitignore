@@ -44,4 +44,4 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 graphify-out/
-test/rules/node_modules/
+test/rules/node_modules

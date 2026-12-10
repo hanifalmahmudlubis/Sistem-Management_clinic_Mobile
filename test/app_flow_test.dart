@@ -278,7 +278,7 @@ void main() {
       ),
     );
     expect(find.text('Buat janji temu'), findsOneWidget);
-    expect(find.text('Informasi klinik'), findsOneWidget);
+    expect(find.text('Klinik'), findsOneWidget);
     await _shot(tester, '04_pasien_beranda');
 
     await tester.tap(find.text('Janji Saya'));

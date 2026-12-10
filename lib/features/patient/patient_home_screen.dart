@@ -19,110 +19,75 @@ class PatientHomeScreen extends StatelessWidget {
     final repo = s.repo!;
     final t = Theme.of(context);
     final today = dateKey(DateTime.now());
+    final muted = t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant);
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(
-              padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 24),
-              decoration: BoxDecoration(
-                color: t.colorScheme.primary,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Halo, ${s.user!.name.split(' ').first}', style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onPrimary)),
-                  const SizedBox(height: 4),
-                  Text(
-                    c.name,
-                    style: t.textTheme.headlineSmall?.copyWith(color: t.colorScheme.onPrimary, fontWeight: FontWeight.w800),
-                  ),
-                  if (c.description.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(c.description, style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.9))),
+      appBar: AppBar(title: Text(c.name)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Text('Halo, ${s.user!.name.split(' ').first}', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+          if (c.description.isNotEmpty) Text(c.description, style: muted),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => push(context, const BookingScreen()),
+            icon: const Icon(Icons.add),
+            label: const Text('Buat janji temu'),
+          ),
+          const SectionTitle('Janji berikutnya', inset: false),
+          StreamView<List<Appointment>>(
+            stream: () => repo.appointmentsOfPatient(s.user!.uid),
+            deps: [repo.clinicId, s.user!.uid],
+            builder: (context, list) {
+              final next =
+                  list
+                      .where((a) => a.date.compareTo(today) >= 0 && ApptStatus.holdsSlot(a.status) && a.status != ApptStatus.completed)
+                      .toList()
+                    ..sort((a, b) => a.start.compareTo(b.start));
+              if (next.isEmpty) return Text('Belum ada janji terjadwal.', style: muted);
+              return AppointmentTile(next.first, showDate: true, showPatient: false);
+            },
+          ),
+          const SectionTitle('Klinik', inset: false),
+          for (final (icon, value) in [
+            (Icons.location_on_outlined, c.address),
+            (Icons.schedule, c.openingHours),
+            (Icons.phone_outlined, c.phone),
+          ])
+            if (value.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18, color: t.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(value)),
                   ],
-                  const SizedBox(height: 16),
-                  FilledButton.tonalIcon(
-                    onPressed: () => push(context, const BookingScreen()),
-                    icon: const Icon(Icons.event_available),
-                    label: const Text('Buat janji temu'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SectionTitle('Janji berikutnya')),
-          SliverToBoxAdapter(
-            child: StreamView<List<Appointment>>(
-              stream: () => repo.appointmentsOfPatient(s.user!.uid),
-              deps: [repo.clinicId, s.user!.uid],
-              builder: (context, list) {
-                final next =
-                    list
-                        .where((a) => a.date.compareTo(today) >= 0 && ApptStatus.holdsSlot(a.status) && a.status != ApptStatus.completed)
-                        .toList()
-                      ..sort((a, b) => a.start.compareTo(b.start));
-                if (next.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Card(
-                      child: ListTile(leading: Icon(Icons.event_busy_outlined), title: Text('Belum ada janji terjadwal')),
-                    ),
-                  );
-                }
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: AppointmentTile(next.first, showDate: true, showPatient: false),
-                );
-              },
-            ),
-          ),
-          const SliverToBoxAdapter(child: SectionTitle('Informasi klinik')),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      InfoRow(icon: Icons.location_on_outlined, label: 'Alamat', value: c.address),
-                      InfoRow(icon: Icons.schedule, label: 'Jam operasional', value: c.openingHours),
-                      InfoRow(icon: Icons.phone_outlined, label: 'Telepon', value: c.phone),
-                      InfoRow(icon: Icons.mail_outline, label: 'Email', value: c.email),
-                    ],
-                  ),
                 ),
               ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SectionTitle('Dokter kami')),
-          SliverToBoxAdapter(
-            child: StreamView<List<Doctor>>(
-              stream: () => repo.doctors(activeOnly: true),
-              deps: [repo.clinicId],
-              builder: (context, docs) => Column(
-                children: [
-                  if (docs.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Belum ada dokter.')),
-                  for (final d in docs)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Card(
-                        child: ListTile(
-                          leading: InitialsAvatar(d.name),
-                          title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text('${d.specialization}\n${d.scheduleSummary}'),
-                          isThreeLine: true,
-                          trailing: d.fee > 0 ? Text(rupiah(d.fee)) : null,
-                        ),
-                      ),
+          const SectionTitle('Dokter', inset: false),
+          StreamView<List<Doctor>>(
+            stream: () => repo.doctors(activeOnly: true),
+            deps: [repo.clinicId],
+            builder: (context, docs) => docs.isEmpty
+                ? Text('Belum ada dokter.', style: muted)
+                : Card(
+                    child: Column(
+                      children: [
+                        for (final (i, d) in docs.indexed) ...[
+                          if (i > 0) const Divider(indent: 16, endIndent: 16),
+                          ListTile(
+                            leading: InitialsAvatar(d.name, radius: 20),
+                            title: Text(d.name),
+                            subtitle: Text(
+                              '${d.specialization}${d.fee > 0 ? ' · ${rupiah(d.fee)}' : ''}\n${d.scheduleSummary}',
+                              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
+                  ),
           ),
         ],
       ),

@@ -46,57 +46,63 @@ class DashboardScreen extends StatelessWidget {
           final done = appts.where((a) => a.status == ApptStatus.completed).length;
           final queue = active.where((a) => a.status != ApptStatus.completed).toList();
           return ListView(
-            padding: const EdgeInsets.only(bottom: 96),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text('Halo, ${s.user!.name} · ${Roles.labels[s.user!.role]}', style: t.textTheme.titleMedium),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.2,
-                  children: [
-                    StatCard(
-                      icon: Icons.event_available,
-                      label: 'Janji hari ini',
-                      value: '${active.length}',
-                      color: const Color(0xFF1D4ED8),
-                    ),
-                    StatCard(icon: Icons.groups_2_outlined, label: 'Sedang antre', value: '$waiting', color: const Color(0xFF7E22CE)),
-                    StreamView<List<Appointment>>(
-                      stream: repo.pendingAppointments,
-                      deps: [repo.clinicId],
-                      builder: (context, p) => StatCard(
-                        icon: Icons.pending_actions,
-                        label: 'Perlu konfirmasi',
-                        value: '${p.length}',
-                        color: const Color(0xFFB45309),
-                        onTap: () => push(context, const PendingScreen()),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Metric(label: 'Janji hari ini', value: '${active.length}'),
+                          ),
+                          Expanded(
+                            child: Metric(label: 'Antre', value: '$waiting'),
+                          ),
+                          Expanded(
+                            child: Metric(label: 'Selesai', value: '$done'),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (Roles.canBill(s.user!.role))
-                      StreamView<int>(
-                        stream: () => repo.revenueSince(DateTime(now.year, now.month, now.day)),
-                        deps: [repo.clinicId, today],
-                        builder: (context, total) => StatCard(
-                          icon: Icons.payments_outlined,
-                          label: 'Pendapatan hari ini',
-                          value: rupiah(total),
-                          color: const Color(0xFF047857),
+                      if (Roles.canBill(s.user!.role)) ...[
+                        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider()),
+                        StreamView<int>(
+                          stream: () => repo.revenueSince(DateTime(now.year, now.month, now.day)),
+                          deps: [repo.clinicId, today],
+                          builder: (context, total) => Row(
+                            children: [
+                              Expanded(child: Text('Pendapatan hari ini', style: t.textTheme.bodyMedium)),
+                              Text(rupiah(total), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
                         ),
-                      )
-                    else
-                      StatCard(icon: Icons.task_alt, label: 'Selesai diperiksa', value: '$done', color: const Color(0xFF047857)),
-                  ],
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              SectionTitle('Antrean hari ini', trailing: Text('$done selesai', style: t.textTheme.bodySmall)),
+              // Muncul hanya bila ada pekerjaan: tidak menambah kebisingan saat kosong.
+              StreamView<List<Appointment>>(
+                stream: repo.pendingAppointments,
+                deps: [repo.clinicId],
+                builder: (context, p) => p.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Card(
+                          color: const Color(0xFFB45309).withValues(alpha: 0.08),
+                          child: ListTile(
+                            leading: const Icon(Icons.pending_actions, color: Color(0xFFB45309)),
+                            title: Text('${p.length} janji menunggu konfirmasi'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => push(context, const PendingScreen()),
+                          ),
+                        ),
+                      ),
+              ),
+              const SectionTitle('Antrean hari ini', inset: false),
               if (queue.isEmpty)
                 const EmptyView(
                   icon: Icons.event_busy_outlined,
@@ -104,8 +110,7 @@ class DashboardScreen extends StatelessWidget {
                   message: 'Janji temu hari ini akan muncul di sini.',
                 )
               else
-                for (final a in queue)
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: AppointmentTile(a, showDoctor: true)),
+                for (final a in queue) Padding(padding: const EdgeInsets.only(bottom: 8), child: AppointmentTile(a, showDoctor: true)),
             ],
           );
         },

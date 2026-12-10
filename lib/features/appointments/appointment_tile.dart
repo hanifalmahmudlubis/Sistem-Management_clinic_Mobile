@@ -19,49 +19,37 @@ class AppointmentTile extends StatelessWidget {
       if (showDoctor && showPatient) a.doctorName,
       if (a.complaint.isNotEmpty) a.complaint,
     ].join(' · ');
+    final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => push(context, AppointmentDetailScreen(appointmentId: a.id)),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Container(
-                width: 58,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
+              SizedBox(
+                width: 52,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      a.queueNumber != null ? 'No.' : 'Jam',
-                      style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onPrimaryContainer),
-                    ),
-                    Text(
-                      a.queueNumber?.toString() ?? a.time,
-                      style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: t.colorScheme.onPrimaryContainer),
-                    ),
+                    Text(a.time, style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    if (a.queueNumber != null) Text('No. ${a.queueNumber}', style: muted),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       showPatient ? a.patientName : a.doctorName,
-                      style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: t.textTheme.titleSmall,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      a.queueNumber != null ? '${a.time} · $subtitle' : subtitle,
-                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    if (subtitle.isNotEmpty) Text(subtitle, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),

@@ -68,21 +68,20 @@ class _ClinicSettingsScreenState extends State<ClinicSettingsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Card(
-              color: t.colorScheme.primaryContainer,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    Text('Kode klinik', style: TextStyle(color: t.colorScheme.onPrimaryContainer)),
+                    Text('Kode klinik', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                     SelectableText(
                       code,
                       style: t.textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: 6,
-                        color: t.colorScheme.onPrimaryContainer,
+                        color: t.colorScheme.primary,
                       ),
                     ),
-                    Text('Bagikan ke staf & pasien untuk mendaftar', style: TextStyle(color: t.colorScheme.onPrimaryContainer)),
+                    Text('Bagikan ke staf & pasien untuk mendaftar', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,

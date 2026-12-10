@@ -79,7 +79,7 @@ class _BookingScreenState extends State<BookingScreen> {
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           if (!isPatient) ...[
-            const SectionTitle('1. Pasien'),
+            const SectionTitle('Pasien'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Card(
@@ -96,7 +96,7 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
             ),
           ],
-          SectionTitle(isPatient ? '1. Pilih dokter' : '2. Dokter'),
+          const SectionTitle('Dokter'),
           StreamView<List<Doctor>>(
             stream: () => repo.doctors(activeOnly: true),
             deps: [repo.clinicId],
@@ -108,35 +108,39 @@ class _BookingScreenState extends State<BookingScreen> {
                   message: 'Admin klinik perlu menambahkan dokter & jadwal.',
                 );
               }
-              return Column(
-                children: [
-                  for (final d in doctors)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Card(
-                        color: _doctor?.id == d.id ? t.colorScheme.primaryContainer : null,
-                        child: ListTile(
-                          leading: InitialsAvatar(d.name),
-                          title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text('${d.specialization}\n${d.scheduleSummary}'),
-                          isThreeLine: true,
-                          trailing: d.fee > 0 ? Text(rupiah(d.fee), style: t.textTheme.labelLarge) : null,
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  child: Column(
+                    children: [
+                      for (final (i, d) in doctors.indexed) ...[
+                        if (i > 0) const Divider(indent: 16, endIndent: 16),
+                        ListTile(
+                          selected: _doctor?.id == d.id,
+                          leading: InitialsAvatar(d.name, radius: 20),
+                          title: Text(d.name),
+                          subtitle: Text(
+                            '${d.specialization}${d.fee > 0 ? ' · ${rupiah(d.fee)}' : ''}\n${d.scheduleSummary}',
+                            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                          ),
+                          trailing: _doctor?.id == d.id ? const Icon(Icons.check_circle) : null,
                           onTap: () => setState(() {
                             _doctor = d;
                             _time = null;
                             if (_date != null && d.scheduleOn(_date!) == null) _date = null;
                           }),
                         ),
-                      ),
-                    ),
-                ],
+                      ],
+                    ],
+                  ),
+                ),
               );
             },
           ),
           if (_doctor != null) ...[
-            SectionTitle(isPatient ? '2. Tanggal' : '3. Tanggal'),
+            const SectionTitle('Tanggal'),
             SizedBox(
-              height: 84,
+              height: 72,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -160,7 +164,7 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
           ],
           if (_doctor != null && _date != null) ...[
-            SectionTitle(isPatient ? '3. Jam' : '4. Jam'),
+            const SectionTitle('Jam'),
             StreamView<Set<String>>(
               stream: () => repo.takenSlots(_doctor!.id, dateKey(_date!)),
               deps: [_doctor!.id, dateKey(_date!)],
@@ -188,27 +192,25 @@ class _BookingScreenState extends State<BookingScreen> {
                 );
               },
             ),
-            SectionTitle(isPatient ? '4. Keluhan' : '5. Keluhan'),
+            const SectionTitle('Keluhan (opsional)'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 controller: _complaint,
                 maxLines: 3,
                 maxLength: 300,
-                decoration: const InputDecoration(hintText: 'Contoh: demam 3 hari, batuk', labelText: 'Keluhan (opsional)'),
+                decoration: const InputDecoration(hintText: 'Contoh: demam 3 hari, batuk'),
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: LoadingButton(
-              label: 'Konfirmasi janji',
-              icon: Icons.event_available,
-              onPressed: _time == null ? null : () => _submit(s),
-            ),
-          ),
         ],
+      ),
+      // Tombol utama selalu terlihat (tidak perlu scroll ke bawah).
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: LoadingButton(label: 'Konfirmasi janji', icon: Icons.event_available, onPressed: _time == null ? null : () => _submit(s)),
+        ),
       ),
     );
   }
@@ -231,14 +233,13 @@ class _DateChip extends StatelessWidget {
       excludeSemantics: true,
       label: '${longDate(date)}${enabled ? '' : ', dokter tidak praktik'}',
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: enabled ? onTap : null,
         child: Container(
-          width: 60,
+          width: 56,
           decoration: BoxDecoration(
-            color: selected ? c.primary : c.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? c.primary : c.outlineVariant),
+            color: selected ? c.primary : Theme.of(context).cardTheme.color,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -246,7 +247,7 @@ class _DateChip extends StatelessWidget {
               Text(DateFormat('EEE', 'id_ID').format(date), style: TextStyle(color: fg, fontSize: 12)),
               Text(
                 '${date.day}',
-                style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w800),
+                style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w700),
               ),
               Text(DateFormat('MMM', 'id_ID').format(date), style: TextStyle(color: fg, fontSize: 12)),
             ],
