@@ -46,6 +46,7 @@ Future<void> tapKey(WidgetTester t, String key) async {
   final f = find.byKey(Key(key));
   if (f.evaluate().isEmpty) await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
   await t.ensureVisible(f);
+  await t.pump();
   await t.tap(f);
   await t.pumpAndSettle();
 }
@@ -54,6 +55,7 @@ Future<void> typeKey(WidgetTester t, String key, String text) async {
   final f = find.byKey(Key(key));
   if (f.evaluate().isEmpty) await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
   await t.ensureVisible(f);
+  await t.pump();
   await t.enterText(f, text);
   await t.pump();
 }

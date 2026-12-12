@@ -54,23 +54,35 @@ class _DirectoryClinicScreenState extends State<DirectoryClinicScreen> {
                   Gap.xxl,
                 ),
                 children: [
-                  Text(c.name, style: t.textTheme.headlineSmall),
-                  const SizedBox(height: Gap.sm),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: StatusLabel(
-                      label: 'Belum bergabung',
-                      icon: Icons.info_outline,
+                  AppCard(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        InitialsTile(c.name, size: 56),
+                        const SizedBox(width: Gap.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.name, style: t.textTheme.titleLarge),
+                              if (c.district != null) ...[
+                                const SizedBox(height: Gap.xs),
+                                IconText(Icons.place_outlined, c.district!),
+                              ],
+                              const SizedBox(height: Gap.md),
+                              const StatusPill(
+                                label: 'Belum bergabung',
+                                icon: Icons.info_outline,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (c.district != null) ...[
-                    const SizedBox(height: Gap.md),
-                    Text(c.district!, style: t.textTheme.bodyLarge),
-                  ],
                   const SizedBox(height: Gap.lg),
-                  Text(
+                  const InfoPanel(
                     'Klinik ini belum bergabung di KlinikKu, jadi janji temu belum bisa dibuat di sini.',
-                    style: t.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: Gap.lg),
                   LinkActions(lat: c.lat, lng: c.lng),

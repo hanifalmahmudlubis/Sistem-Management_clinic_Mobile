@@ -22,7 +22,7 @@ Future<void> emit(WidgetTester t, FakePatientRepository r, QueueView v) async {
 Finder btn(String key) => find.byKey(Key(key));
 bool enabled(WidgetTester t, String key) => t.widget<ButtonStyleButton>(btn(key)).onPressed != null;
 
-Future<FakePatientRepository> open(WidgetTester tester, Appointment a, {String? initial, Size size = const Size(400, 900), double scale = 1.0, FakePatientRepository? patient}) async {
+Future<FakePatientRepository> open(WidgetTester tester, Appointment a, {String? initial, Size size = const Size(400, 1400), double scale = 1.0, FakePatientRepository? patient}) async {
   final repo = patient ?? FakePatientRepository();
   repo.appointments = [a];
   await pump(tester, signedIn: true, initial: initial ?? '/janji/${a.id}', patient: repo, size: size, textScale: scale);
@@ -206,6 +206,8 @@ void main() {
   for (final w in [360.0, 1280.0]) {
     testWidgets('tanpa overflow: rincian janji lebar $w skala 2.0', (tester) async {
       final repo = await open(tester, fakeAppointment(startsAt: laterToday, status: 'checked_in', queueNo: 12), size: Size(w, 900), scale: 2.0);
+      // Daftar malas: kartu antrean baru terbangun (dan mendengarkan) setelah digulir ke sana.
+      await tester.scrollUntilVisible(find.text('Antrean hari ini'), 200, scrollable: find.byType(Scrollable).first);
       await emit(tester, repo, QueueView.compute(myNo: 12, currentNo: 9, waitingNos: [10, 11, 12]).withReconnecting(true));
       for (final k in ['booking-code', 'queue-ahead']) {
         await tester.scrollUntilVisible(btn(k), 200, scrollable: find.byType(Scrollable).first);

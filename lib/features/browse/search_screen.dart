@@ -164,7 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
       body: SafeArea(
         child: ContentWidth(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xxl),
+            padding: const EdgeInsets.fromLTRB(Gap.edge, Gap.sm, Gap.edge, Gap.xxl),
             children: [
               TextField(
                 textInputAction: TextInputAction.search,

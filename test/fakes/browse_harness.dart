@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'dart:typed_data';
 
 import 'package:klinikku/core/links.dart';
+import 'package:klinikku/core/nav.dart';
 import 'package:klinikku/core/prescription_pdf.dart';
 import 'package:klinikku/core/theme.dart';
 import 'package:klinikku/data/auth_repository.dart';
@@ -90,6 +91,7 @@ Future<Harness> pump(
         ChangeNotifierProvider<Session>.value(value: session),
       ],
       child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
         routerConfig: router,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
@@ -109,5 +111,5 @@ Future<Harness> pump(
   return Harness(router, repo, auth, opened, patientRepo, draft, draftStore, session, shared);
 }
 
-Finder navLabel(String t) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
+/// Item navigasi bawah (pil mengambang tanpa label tampak) dicari lewat tooltip-nya.
+Finder navLabel(String t) => find.descendant(of: find.byType(FloatingNavBar), matching: find.byTooltip(t));

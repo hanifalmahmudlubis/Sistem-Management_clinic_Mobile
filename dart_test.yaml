@@ -1,3 +1,5 @@
 tags:
   integration:
     description: Tes terhadap Supabase lokal (butuh `npx supabase@3.5.0 start`).
+  screenshots:
+    description: Membuat tangkapan layar README ke docs/screenshots (set KLINIKKU_SCREENSHOTS=1, lalu flutter test --tags screenshots --update-goldens test/screenshots). Dilewati bila variabel itu kosong.

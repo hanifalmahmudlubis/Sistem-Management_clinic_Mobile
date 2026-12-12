@@ -372,16 +372,16 @@ void main() {
 
     testWidgets('navigasi bawah memuat Antrean, Klinik, dan Log', (tester) async {
       final h = await pumpAdmin(tester);
-      for (final label in ['Ringkasan', 'Antrean', 'Klinik', 'Log']) {
-        expect(find.text(label), findsWidgets);
+      for (final label in ['Ringkasan', 'Antrean', 'Klinik', 'Laporan', 'Log']) {
+        expect(find.byTooltip(label), findsOneWidget);
       }
-      await tester.tap(find.text('Antrean'));
+      await tester.tap(find.byTooltip('Antrean'));
       await tester.pumpAndSettle();
       expect(loc(h.router), '/admin/antrean');
-      await tester.tap(find.text('Klinik').last);
+      await tester.tap(find.byTooltip('Klinik'));
       await tester.pumpAndSettle();
       expect(loc(h.router), '/admin/klinik');
-      await tester.tap(find.text('Log'));
+      await tester.tap(find.byTooltip('Log'));
       await tester.pumpAndSettle();
       expect(loc(h.router), '/admin/log');
     });

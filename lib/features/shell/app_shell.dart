@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/nav.dart';
 import '../../data/clinic_repository.dart';
 import '../../models/partner.dart';
 
@@ -47,43 +48,12 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 720;
-    if (wide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _index,
-              labelType: NavigationRailLabelType.all,
-              onDestinationSelected: (i) => _go(context, i),
-              destinations: [
-                for (final t in _tabs)
-                  NavigationRailDestination(
-                    icon: Icon(t.icon),
-                    selectedIcon: Icon(t.selected),
-                    label: Text(t.label),
-                  ),
-              ],
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(child: child),
-          ],
-        ),
-      );
-    }
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: FloatingNavBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => _go(context, i),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Icon(t.icon),
-              selectedIcon: Icon(t.selected),
-              label: t.label,
-            ),
-        ],
+        onSelected: (i) => _go(context, i),
+        items: [for (final t in _tabs) NavItem(t.label, t.icon, t.selected)],
       ),
     );
   }
@@ -139,13 +109,10 @@ class _ClinicShellState extends State<ClinicShell> {
     body: widget.child,
     bottomNavigationBar: !_approved
         ? null
-        : NavigationBar(
+        : FloatingNavBar(
             selectedIndex: ClinicShell.indexFor(widget.location),
-            onDestinationSelected: (i) => context.go(ClinicShell.tabs[i].path),
-            destinations: [
-              for (final t in ClinicShell.tabs)
-                NavigationDestination(icon: Icon(t.icon), selectedIcon: Icon(t.selected), label: t.label),
-            ],
+            onSelected: (i) => context.go(ClinicShell.tabs[i].path),
+            items: [for (final t in ClinicShell.tabs) NavItem(t.label, t.icon, t.selected)],
           ),
   );
 }

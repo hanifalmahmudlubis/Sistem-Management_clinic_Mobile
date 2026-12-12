@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:klinikku/core/links.dart';
+import 'package:klinikku/core/nav.dart';
 import 'package:klinikku/core/prescription_pdf.dart';
 import 'package:klinikku/data/auth_repository.dart';
 import 'package:klinikku/data/catalog_repository.dart';
@@ -690,7 +691,7 @@ void main() {
       ]) {
         await pumpOps(tester, initial: path, repo: repo);
         expect(find.textContaining('tersedia setelah klinik disetujui'), findsOneWidget, reason: path);
-        expect(find.byType(NavigationBar), findsNothing, reason: path);
+        expect(find.byType(FloatingNavBar), findsNothing, reason: path);
         expect(find.byKey(const Key('open_check_in')), findsNothing, reason: path);
       }
       expect(repo.calls.where((c) => c.startsWith('appointmentsOn') || c.startsWith('checkIn')), isEmpty);
@@ -715,12 +716,12 @@ void main() {
     testWidgets('klinik disetujui: lima tab dan Lainnya memuat semua fitur', (tester) async {
       final h = await pumpOps(tester);
       for (final label in ['Hari ini', 'Kalender', 'Dokter', 'Tagihan', 'Lainnya']) {
-        expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)), findsOneWidget);
+        expect(find.byTooltip(label), findsOneWidget);
       }
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Kalender')));
+      await tester.tap(find.byTooltip('Kalender'));
       await tester.pumpAndSettle();
       expect(loc(h.router), '/mitra/kalender');
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Lainnya')));
+      await tester.tap(find.byTooltip('Lainnya'));
       await tester.pumpAndSettle();
       for (final k in ['more_check_in', 'more_walk_in', 'more_time_off', 'more_services', 'more_status', 'more_profile']) {
         expect(find.byKey(Key(k)), findsOneWidget, reason: k);
@@ -728,8 +729,17 @@ void main() {
       await tapKey(tester, 'more_services');
       expect(find.text('Layanan dan tarif'), findsOneWidget);
       // Halaman di bawah Lainnya tetap menyorot tab Lainnya.
-      final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
-      expect(nav.selectedIndex, 4);
+      final handle = tester.ensureSemantics();
+      final nav = find.byType(FloatingNavBar);
+      expect(
+        tester.getSemantics(find.descendant(of: nav, matching: find.bySemanticsLabel('Lainnya'))),
+        containsSemantics(label: 'Lainnya', isButton: true, isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.descendant(of: nav, matching: find.bySemanticsLabel('Kalender'))),
+        isNot(containsSemantics(isSelected: true)),
+      );
+      handle.dispose();
     });
 
     testWidgets('kalender menampilkan janji per hari dan pindah hari', (tester) async {

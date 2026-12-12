@@ -68,56 +68,84 @@ class _ClinicBody extends StatelessWidget {
     final today = wibIsoWeekday(DateTime.now().toUtc());
     final todayRanges = clinic.openingHours.forDay(today);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xxl),
+      padding: const EdgeInsets.fromLTRB(Gap.edge, Gap.sm, Gap.edge, Gap.xxl),
       children: [
-        Text(clinic.name, style: t.textTheme.headlineSmall),
-        const SizedBox(height: Gap.sm),
-        Wrap(
-          spacing: Gap.md,
-          runSpacing: Gap.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            OpenTodayLabel(open: todayRanges.isNotEmpty),
-            RatingLabel(avg: clinic.ratingAvg, count: clinic.ratingCount),
-          ],
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InitialsTile(clinic.name, size: 56),
+                  const SizedBox(width: Gap.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(clinic.name, style: t.textTheme.titleLarge),
+                        const SizedBox(height: Gap.sm),
+                        const Align(alignment: Alignment.centerLeft, child: VerifiedBadge()),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Gap.md),
+              Wrap(
+                spacing: Gap.md,
+                runSpacing: Gap.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OpenTodayLabel(open: todayRanges.isNotEmpty),
+                  RatingLabel(avg: clinic.ratingAvg, count: clinic.ratingCount),
+                ],
+              ),
+              const SizedBox(height: Gap.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.place_outlined, size: 20, color: t.colorScheme.tertiary),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(child: Text('${clinic.address}, ${clinic.district}', style: t.textTheme.bodyLarge)),
+                ],
+              ),
+              const SizedBox(height: Gap.lg),
+              LinkActions(phone: clinic.phone, lat: clinic.lat, lng: clinic.lng),
+            ],
+          ),
         ),
-        const SizedBox(height: Gap.lg),
-        Text(
-          '${clinic.address}, ${clinic.district}',
-          style: t.textTheme.bodyLarge,
-        ),
-        const SizedBox(height: Gap.lg),
-        LinkActions(phone: clinic.phone, lat: clinic.lat, lng: clinic.lng),
-        if (clinic.description != null &&
-            clinic.description!.trim().isNotEmpty) ...[
-          const SizedBox(height: Gap.xl),
+        if (clinic.description != null && clinic.description!.trim().isNotEmpty) ...[
+          const SizedBox(height: Gap.lg),
           Text(clinic.description!, style: t.textTheme.bodyLarge),
         ],
         const SizedBox(height: Gap.xl),
-        Text('Jam buka', style: t.textTheme.titleLarge),
+        const SectionHeader('Jam buka'),
         const SizedBox(height: Gap.sm),
-        Table(
-          // Kolom hari mengikuti lebar teks terpanjang, jadi tidak terpotong pada skala teks besar.
-          columnWidths: const {
-            0: IntrinsicColumnWidth(),
-            1: FlexColumnWidth(),
-          },
-          children: [
-            for (var d = 1; d <= 7; d++)
-              _hoursRow(t, d, clinic.openingHours.forDay(d), d == today),
-          ],
+        AppCard(
+          child: Table(
+            // Kolom hari mengikuti lebar teks terpanjang, jadi tidak terpotong pada skala teks besar.
+            columnWidths: const {
+              0: IntrinsicColumnWidth(),
+              1: FlexColumnWidth(),
+            },
+            children: [
+              for (var d = 1; d <= 7; d++)
+                _hoursRow(t, d, clinic.openingHours.forDay(d), d == today),
+            ],
+          ),
         ),
         const SizedBox(height: Gap.xl),
-        Text('Dokter', style: t.textTheme.titleLarge),
-        const SizedBox(height: Gap.md),
+        const SectionHeader('Dokter'),
+        const SizedBox(height: Gap.sm),
         if (clinic.doctors.isEmpty)
-          Text('Belum ada dokter yang tampil.', style: t.textTheme.bodyMedium)
+          const InfoPanel('Belum ada dokter yang tampil.')
         else
           for (final d in clinic.doctors) ...[
             _DoctorCard(doctor: d),
             const SizedBox(height: Gap.md),
           ],
-        const SizedBox(height: Gap.xl),
+        const SizedBox(height: Gap.lg),
         ReviewsSection(clinicId: clinic.id, ratingAvg: clinic.ratingAvg, ratingCount: clinic.ratingCount),
         const SizedBox(height: Gap.lg),
         TextButton.icon(
@@ -164,39 +192,50 @@ class _DoctorCard extends StatelessWidget {
     for (final s in doctor.sessions) {
       (byDay[s.weekday] ??= []).add(s.range.label);
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(doctor.name, style: t.textTheme.titleMedium),
-            Text(
-              doctor.specialty,
-              style: t.textTheme.bodyMedium?.copyWith(
-                color: t.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: Gap.sm),
-            Text(
-              'Biaya ${formatRupiah(doctor.fee)}',
-              style: t.textTheme.bodyMedium,
-            ),
-            if (byDay.isNotEmpty) ...[
-              const SizedBox(height: Gap.sm),
-              for (final e in byDay.entries)
-                Text(
-                  '${dayNames[e.key - 1]}  ${e.value.join(', ')}',
-                  style: t.textTheme.bodyMedium,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InitialsTile(doctor.name),
+              const SizedBox(width: Gap.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(doctor.name, style: t.textTheme.titleMedium),
+                    const SizedBox(height: Gap.xs),
+                    Wrap(
+                      spacing: Gap.sm,
+                      runSpacing: Gap.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusPill(label: doctor.specialty, icon: Icons.local_hospital_outlined, tone: StatusTone.info),
+                        Text('Biaya ${formatRupiah(doctor.fee)}', style: t.textTheme.bodyMedium),
+                      ],
+                    ),
+                  ],
                 ),
+              ),
             ],
+          ),
+          if (byDay.isNotEmpty) ...[
             const SizedBox(height: Gap.md),
-            FilledButton(
-              onPressed: () => context.go(bookingLocation(doctorId: doctor.id)),
-              child: const Text('Buat janji'),
-            ),
+            for (final e in byDay.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('${dayNames[e.key - 1]}  ${e.value.join(', ')}', style: t.textTheme.bodyMedium),
+              ),
           ],
-        ),
+          const SizedBox(height: Gap.md),
+          FilledButton.icon(
+            onPressed: () => context.go(bookingLocation(doctorId: doctor.id)),
+            icon: const Icon(Icons.event_available_outlined),
+            label: const Text('Buat janji'),
+          ),
+        ],
       ),
     );
   }

@@ -38,18 +38,7 @@ class SlotPicker extends StatelessWidget {
       children: [
         Text('Pilih tanggal', style: t.textTheme.titleMedium),
         const SizedBox(height: Gap.sm),
-        Wrap(
-          spacing: Gap.sm,
-          runSpacing: Gap.sm,
-          children: [
-            for (var i = 0; i < pickerDays; i++)
-              _DayChip(
-                day: today.add(Duration(days: i)),
-                selected: today.add(Duration(days: i)) == day,
-                onTap: () => onDay(today.add(Duration(days: i))),
-              ),
-          ],
-        ),
+        _DayStrip(today: today, day: day, onDay: onDay),
         const SizedBox(height: Gap.lg),
         Text('Pilih jam (WIB)', style: t.textTheme.titleMedium),
         const SizedBox(height: Gap.sm),
@@ -59,24 +48,72 @@ class SlotPicker extends StatelessWidget {
   }
 }
 
-class _DayChip extends StatelessWidget {
+/// Deretan kartu tanggal yang bisa digulir ke samping: hari singkat di atas, angka besar di bawah.
+class _DayStrip extends StatelessWidget {
+  final DateTime today;
   final DateTime day;
-  final bool selected;
-  final VoidCallback onTap;
-  const _DayChip({required this.day, required this.selected, required this.onTap});
+  final ValueChanged<DateTime> onDay;
+  const _DayStrip({required this.today, required this.day, required this.onDay});
 
   @override
   Widget build(BuildContext context) {
-    final label = '${dayNames[day.weekday - 1].substring(0, 3)} ${day.day}';
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-      child: ChoiceChip(
-        key: Key('day-${isoDate(day)}'),
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        tooltip: formatDay(day),
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
+    return SizedBox(
+      height: 76 * scale,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: pickerDays,
+        separatorBuilder: (_, _) => const SizedBox(width: Gap.sm),
+        itemBuilder: (context, i) {
+          final d = today.add(Duration(days: i));
+          return _DayCard(day: d, selected: d == day, onTap: () => onDay(d));
+        },
+      ),
+    );
+  }
+}
+
+class _DayCard extends StatelessWidget {
+  final DateTime day;
+  final bool selected;
+  final VoidCallback onTap;
+  const _DayCard({required this.day, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final s = t.colorScheme;
+    final fg = selected ? s.onPrimary : s.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${dayNames[day.weekday - 1]} ${formatDay(day)}${selected ? ', terpilih' : ''}',
+      child: ExcludeSemantics(
+        child: Material(
+          key: Key('day-${isoDate(day)}'),
+          color: selected ? s.primary : s.surfaceContainerHighest,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.card),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(dayNames[day.weekday - 1].substring(0, 3), style: t.textTheme.labelLarge?.copyWith(color: fg)),
+                    Text('${day.day}', style: t.textTheme.titleLarge?.copyWith(color: fg, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -101,11 +138,11 @@ class _Slots extends StatelessWidget {
         style: Theme.of(context).textTheme.bodyMedium,
       );
     }
-    return Wrap(
+    Widget chips(List<Slot> items) => Wrap(
       spacing: Gap.sm,
       runSpacing: Gap.sm,
       children: [
-        for (final s in list)
+        for (final s in items)
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: ChoiceChip(
@@ -116,6 +153,27 @@ class _Slots extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
           ),
+      ],
+    );
+    // Jam yang banyak dikelompokkan Pagi/Siang/Sore (WIB) agar mudah dipindai.
+    if (list.length <= 6) return chips(list);
+    String part(Slot s) {
+      final h = int.parse(formatWibTime(s.startsAt).substring(0, 2));
+      return h < 11 ? 'Pagi' : (h < 15 ? 'Siang' : 'Sore');
+    }
+    final t = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final p in const ['Pagi', 'Siang', 'Sore'])
+          if (list.any((s) => part(s) == p)) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.xs, top: Gap.xs),
+              child: Text(p, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
+            chips([for (final s in list) if (part(s) == p) s]),
+            const SizedBox(height: Gap.sm),
+          ],
       ],
     );
   }

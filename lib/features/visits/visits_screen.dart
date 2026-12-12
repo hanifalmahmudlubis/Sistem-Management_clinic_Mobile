@@ -39,7 +39,6 @@ class _VisitsBodyState extends State<VisitsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
     return FutureBuilder<List<Appointment>>(
       future: _future,
       builder: (context, snap) => AsyncView<List<Appointment>>(
@@ -55,18 +54,18 @@ class _VisitsBodyState extends State<VisitsBody> {
             child: RefreshIndicator(
               onRefresh: () async => _reload(),
               child: ListView(
-                padding: const EdgeInsets.all(Gap.lg),
+                padding: const EdgeInsets.all(Gap.edge),
                 children: [
-                  Text('Akan datang', style: t.textTheme.titleLarge),
+                  const SectionHeader('Akan datang'),
                   const SizedBox(height: Gap.sm),
-                  if (open.isEmpty) const Text('Tidak ada janji yang akan datang.'),
+                  if (open.isEmpty) const InfoPanel('Tidak ada janji yang akan datang. Cari klinik di Beranda untuk membuat janji.', icon: Icons.event_outlined),
                   for (final a in open) ...[
                     AppointmentCard(a: a, onTap: () => _open(a)),
                     const SizedBox(height: Gap.md),
                   ],
                   if (past.isNotEmpty) ...[
                     const SizedBox(height: Gap.lg),
-                    Text('Sebelumnya', style: t.textTheme.titleLarge),
+                    const SectionHeader('Sebelumnya'),
                     const SizedBox(height: Gap.sm),
                     for (final a in past) ...[
                       AppointmentCard(a: a, onTap: () => _open(a)),

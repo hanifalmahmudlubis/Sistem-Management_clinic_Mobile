@@ -77,7 +77,7 @@ class _MfaEnrollScreenState extends State<MfaEnrollScreen> with SubmitMixin {
           const SizedBox(height: 16),
           const Text('Atau masukkan kunci ini secara manual:'),
           const SizedBox(height: 4),
-          SelectableText(setup.secret, style: const TextStyle(fontFamily: 'monospace', fontSize: 16)),
+          SelectableText(setup.secret, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontFamily: 'monospace')),
           const SizedBox(height: 24),
           Form(
             key: _form,

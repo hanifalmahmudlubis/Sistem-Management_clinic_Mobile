@@ -183,7 +183,7 @@ class _BookingScreenState extends State<BookingScreen> with SlotLoading<BookingS
               )
             : ContentWidth(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xxl),
+                  padding: const EdgeInsets.fromLTRB(Gap.edge, Gap.sm, Gap.edge, Gap.xxl),
                   children: [
                     FutureBuilder<BookingTarget>(
                       future: _target,
@@ -265,20 +265,27 @@ class _TargetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(target.doctorName, style: t.textTheme.titleMedium),
-            if (target.specialty.isNotEmpty)
-              Text(target.specialty, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: Gap.xs),
-            Text(target.clinicName, style: t.textTheme.bodyMedium),
-            Text('Biaya ${formatRupiah(target.fee)}', style: t.textTheme.bodyMedium),
-          ],
-        ),
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InitialsTile(target.clinicName),
+          const SizedBox(width: Gap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(target.doctorName, style: t.textTheme.titleMedium),
+                if (target.specialty.isNotEmpty)
+                  Text(target.specialty, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: Gap.xs),
+                IconText(Icons.local_hospital_outlined, target.clinicName),
+                const SizedBox(height: Gap.xs),
+                IconText(Icons.payments_outlined, 'Biaya ${formatRupiah(target.fee)}'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

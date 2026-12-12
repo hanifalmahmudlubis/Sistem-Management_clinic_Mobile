@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errors.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
 
 /// Kerangka layar auth: dipusatkan, lebar dibatasi, bisa digulir.
 class AuthScaffold extends StatelessWidget {
@@ -11,12 +13,31 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: ListView(padding: const EdgeInsets.all(24), children: children),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xl),
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const LogoMark(size: 40),
+                    const SizedBox(width: Gap.md),
+                    Flexible(child: Text('KlinikKu', style: Theme.of(context).textTheme.titleLarge)),
+                  ],
+                ),
+                const SizedBox(height: Gap.xl),
+                AppCard(
+                  padding: const EdgeInsets.all(Gap.xl),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
+              ],
+            ),
           ),
         ),
       ),

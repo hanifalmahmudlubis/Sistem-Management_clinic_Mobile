@@ -82,7 +82,7 @@ class _Body extends StatelessWidget {
               children: [
                 Expanded(child: Text('${i.name} x${i.qty}')),
                 const SizedBox(width: Gap.md),
-                Text(formatRupiah(i.subtotal)),
+                Flexible(child: Text(formatRupiah(i.subtotal), textAlign: TextAlign.right)),
               ],
             ),
           ),
@@ -90,7 +90,7 @@ class _Body extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text('Total', style: t.textTheme.titleMedium)),
-            Text(formatRupiah(inv.total), key: const Key('invoice-total'), style: t.textTheme.titleMedium),
+            Flexible(child: Text(formatRupiah(inv.total), key: const Key('invoice-total'), textAlign: TextAlign.right, style: t.textTheme.titleMedium)),
           ],
         ),
         const SizedBox(height: Gap.lg),

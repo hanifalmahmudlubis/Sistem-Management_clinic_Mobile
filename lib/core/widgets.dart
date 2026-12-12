@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'errors.dart';
 import 'theme.dart';
 
+export 'cards.dart';
+
 /// Memuat, kosong, gagal ("Coba lagi"), atau isi. Dipakai di setiap daftar.
 class AsyncView<T> extends StatelessWidget {
   final AsyncSnapshot<T> snapshot;
@@ -25,11 +27,8 @@ class AsyncView<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (snapshot.hasError) {
-      return MessageView(
-        icon: Icons.cloud_off_outlined,
-        title: 'Gagal memuat',
+      return ErrorState(
         message: toAppException(snapshot.error!).message,
-        actionLabel: 'Coba lagi',
         onAction: onRetry,
       );
     }
@@ -43,7 +42,7 @@ class AsyncView<T> extends StatelessWidget {
     }
     final data = snapshot.data as T;
     if (isEmpty?.call(data) ?? false) {
-      return MessageView(
+      return EmptyState(
         icon: Icons.search_off_outlined,
         title: emptyTitle,
         message: emptyMessage,
@@ -53,7 +52,7 @@ class AsyncView<T> extends StatelessWidget {
   }
 }
 
-/// Pesan tengah layar: ikon, judul, penjelasan, dan satu aksi opsional.
+/// Pesan tengah layar: ikon di lingkaran biru muda, judul, penjelasan, dan satu aksi opsional.
 class MessageView extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -72,19 +71,29 @@ class MessageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final s = t.colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Gap.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 40, color: t.colorScheme.onSurfaceVariant),
-              const SizedBox(height: Gap.md),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: s.secondaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(Gap.lg),
+                  child: Icon(icon, size: 32, color: s.secondary),
+                ),
+              ),
+              const SizedBox(height: Gap.lg),
               Text(
                 title,
-                style: t.textTheme.titleMedium,
+                style: t.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
               if (message.isNotEmpty) ...[
@@ -92,13 +101,13 @@ class MessageView extends StatelessWidget {
                 Text(
                   message,
                   style: t.textTheme.bodyMedium?.copyWith(
-                    color: t.colorScheme.onSurfaceVariant,
+                    color: s.onSurfaceVariant,
                   ),
                   textAlign: TextAlign.center,
                 ),
               ],
               if (actionLabel != null) ...[
-                const SizedBox(height: Gap.lg),
+                const SizedBox(height: Gap.xl),
                 FilledButton(onPressed: onAction, child: Text(actionLabel!)),
               ],
             ],
@@ -109,14 +118,38 @@ class MessageView extends StatelessWidget {
   }
 }
 
-enum StatusTone { good, warn, neutral }
+/// Daftar/tampilan kosong: bahasa biasa, satu aksi opsional.
+class EmptyState extends MessageView {
+  const EmptyState({
+    super.key,
+    super.icon = Icons.inbox_outlined,
+    required super.title,
+    super.message,
+    super.actionLabel,
+    super.onAction,
+  });
+}
+
+/// Gagal memuat: selalu menawarkan "Coba lagi".
+class ErrorState extends MessageView {
+  const ErrorState({
+    super.key,
+    super.icon = Icons.cloud_off_outlined,
+    super.title = 'Gagal memuat',
+    super.message,
+    super.actionLabel = 'Coba lagi',
+    super.onAction,
+  });
+}
+
+enum StatusTone { good, warn, neutral, danger, info }
 
 /// Status = ikon + teks (+ warna). Tidak pernah hanya warna.
-class StatusLabel extends StatelessWidget {
+class StatusPill extends StatelessWidget {
   final String label;
   final IconData icon;
   final StatusTone tone;
-  const StatusLabel({
+  const StatusPill({
     super.key,
     required this.label,
     required this.icon,
@@ -128,26 +161,29 @@ class StatusLabel extends StatelessWidget {
     final s = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final (bg, fg) = switch (tone) {
-      StatusTone.good => (
-        dark ? const Color(0xFF123A24) : AppColors.okSoft,
-        dark ? AppColors.okDark : AppColors.ok,
-      ),
+      StatusTone.good => (s.primaryContainer, dark ? s.primary : AppColors.forest),
       StatusTone.warn => (
-        s.secondaryContainer,
-        dark ? AppColors.saffronDark : AppColors.saffron,
+        dark ? AppColors.warnSoftDark : AppColors.warnSoft,
+        dark ? AppColors.warnDark : AppColors.warn,
       ),
-      StatusTone.neutral => (s.primaryContainer, s.onPrimaryContainer),
+      StatusTone.danger => (
+        dark ? AppColors.dangerSoftDark : AppColors.dangerSoft,
+        dark ? AppColors.dangerDark : AppColors.danger,
+      ),
+      StatusTone.info => (s.primaryContainer, dark ? s.primary : AppColors.forest),
+      StatusTone.neutral => (
+        s.surfaceContainerHighest,
+        s.onSurfaceVariant,
+      ),
     };
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
+        border: tone == StatusTone.neutral ? Border.all(color: s.outline) : null,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Gap.md,
-          vertical: Gap.xs + 1,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.xs + 1),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -168,6 +204,9 @@ class StatusLabel extends StatelessWidget {
     );
   }
 }
+
+/// Nama lama (dipakai di banyak layar mitra).
+typedef StatusLabel = StatusPill;
 
 /// Tombol utama: mengunci diri selama [onPressed] berjalan (mencegah ketukan ganda).
 /// [busy] dari luar (mis. layar lain sedang memproses) ikut mengunci dan menampilkan indikator.

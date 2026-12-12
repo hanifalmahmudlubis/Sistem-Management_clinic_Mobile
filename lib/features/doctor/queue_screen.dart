@@ -164,6 +164,7 @@ class _DoctorQueueScreenState extends State<DoctorQueueScreen> {
             style: _messageIsError ? TextStyle(color: t.colorScheme.error) : t.textTheme.bodyMedium,
           ),
         ),
+      const SizedBox(height: Gap.md),
       OutlinedButton.icon(
         key: const Key('queue_reload'),
         style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),

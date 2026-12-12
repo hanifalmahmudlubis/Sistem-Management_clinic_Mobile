@@ -125,14 +125,14 @@ class _ConfigMissingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Konfigurasi belum diisi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              Text('Konfigurasi belum diisi', style: Theme.of(context).textTheme.titleLarge),
               SizedBox(height: 8),
               Text(
                 'Jalankan aplikasi dengan --dart-define-from-file=config/local.json.',

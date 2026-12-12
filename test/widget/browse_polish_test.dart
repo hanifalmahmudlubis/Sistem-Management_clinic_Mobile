@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:klinikku/features/browse/home_screen.dart' show SpecialtyTile;
 import 'package:klinikku/models/clinic.dart';
 
 import '../fakes/browse_harness.dart';
@@ -265,9 +266,9 @@ void main() {
       }
     });
 
-    testWidgets('chip spesialis di beranda minimal 48dp', (tester) async {
+    testWidgets('tile spesialis di beranda minimal 48dp', (tester) async {
       await pump(tester);
-      expect(height(tester, find.byType(ActionChip)), greaterThanOrEqualTo(48));
+      expect(height(tester, find.byType(SpecialtyTile).first), greaterThanOrEqualTo(48));
     });
 
     testWidgets('aksi punya label semantik dan berperan tombol', (

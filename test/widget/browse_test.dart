@@ -48,7 +48,7 @@ void main() {
       await tester.ensureVisible(find.text('Ini klinik saya? Daftarkan'));
       await tester.tap(find.text('Ini klinik saya? Daftarkan'));
       await tester.pumpAndSettle();
-      expect(find.text('Daftar mitra'), findsWidgets);
+      expect(find.text('Daftarkan klinik'), findsWidgets); // judul layar daftar mitra (bilah atas kini tanpa judul)
     },
   );
 
@@ -69,8 +69,12 @@ void main() {
     await pump(tester, catalog: catalog);
     expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.text('Klinik Sehat Medan'), findsNothing);
+    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.pump();
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
+    // Beranda kini lebih panjang (tile + banner): gulir ke kartu klinik.
+    await tester.scrollUntilVisible(find.text('Klinik Sehat Medan'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Klinik Sehat Medan'), findsOneWidget);
   });
 
@@ -119,6 +123,7 @@ void main() {
       await tester.pump();
       expect(h.opened.single.scheme, 'tel');
       await tester.ensureVisible(find.text('Buat janji'));
+      await tester.pump();
       await tester.tap(find.text('Buat janji'));
       await tester.pumpAndSettle();
       expect(loc(h.router), '/janji/pilih?dokter=dr1'); // tamu boleh memilih jam; masuk baru saat membuat janji
@@ -158,6 +163,7 @@ void main() {
   ) async {
     final h = await pump(tester, initial: '/klinik/c1', signedIn: true);
     await tester.ensureVisible(find.text('Buat janji'));
+    await tester.pump();
     await tester.tap(find.text('Buat janji'));
     await tester.pumpAndSettle();
     expect(loc(h.router), '/janji/pilih?dokter=dr1');

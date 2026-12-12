@@ -21,7 +21,19 @@ Aturan akses dijaga **di database** (RLS, default tolak), bukan hanya di layar. 
 atau keluhan pasien; dibuktikan tes database dan tes alur lengkap. Jaminan ini bergantung pada admin yang memastikan identitas
 dan email dokter lewat telepon sebelum menyetujui dokter (lihat "Batasan yang diterima"; DB tidak memaksakannya).
 
-Tangkapan layar belum disertakan: tangkapan v2 lama dihapus karena menampilkan antarmuka yang sudah tidak ada.
+## Tampilan
+
+Hijau hutan, putih, dan oranye dengan font Plus Jakarta Sans. Tiket antrean adalah elemen utamanya. Rincian ada di [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+
+| Beranda (tamu) | Beranda (masuk, tiket) | Detail klinik |
+|---|---|---|
+| <img src="docs/screenshots/beranda-tamu.png" width="240" alt="Beranda dengan header, grid spesialis, dan banner"> | <img src="docs/screenshots/beranda-masuk.png" width="240" alt="Beranda dengan tiket janji berikutnya"> | <img src="docs/screenshots/klinik.png" width="240" alt="Detail klinik"> |
+
+| Detail janji | Pencarian | Mode gelap |
+|---|---|---|
+| <img src="docs/screenshots/janji-tiket.png" width="240" alt="Detail janji dengan tiket antrean"> | <img src="docs/screenshots/pencarian.png" width="240" alt="Hasil pencarian klinik"> | <img src="docs/screenshots/beranda-gelap.png" width="240" alt="Beranda mode gelap"> |
+
+Membuat ulang: `KLINIKKU_SCREENSHOTS=1 flutter test --tags screenshots --update-goldens test/screenshots`.
 
 ## Teknologi
 

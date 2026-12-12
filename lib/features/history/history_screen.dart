@@ -45,26 +45,32 @@ class _HistoryBodyState extends State<HistoryBody> {
         emptyMessage: 'Rekam medis muncul di sini setelah dokter menyelesaikan kunjungan Anda.',
         builder: (context, list) => ContentWidth(
           child: ListView.separated(
-            padding: const EdgeInsets.all(Gap.lg),
+            padding: const EdgeInsets.all(Gap.edge),
             itemCount: list.length,
             separatorBuilder: (_, _) => const SizedBox(height: Gap.md),
             itemBuilder: (context, i) {
               final r = list[i];
-              return Card(
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push('/riwayat/${r.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(Gap.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(r.clinicName, style: t.textTheme.titleMedium),
-                        Text(r.doctorName),
-                        Text(formatWibDate(r.createdAt), style: t.textTheme.bodyMedium),
-                      ],
+              return AppCard(
+                onTap: () => context.push('/riwayat/${r.id}'),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InitialsTile(r.clinicName),
+                    const SizedBox(width: Gap.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r.clinicName, style: t.textTheme.titleMedium),
+                          const SizedBox(height: Gap.xs),
+                          IconText(Icons.person_outline, r.doctorName),
+                          const SizedBox(height: Gap.xs),
+                          IconText(Icons.event_outlined, formatWibDate(r.createdAt)),
+                        ],
+                      ),
                     ),
-                  ),
+                    Icon(Icons.chevron_right, color: t.colorScheme.onSurfaceVariant),
+                  ],
                 ),
               );
             },

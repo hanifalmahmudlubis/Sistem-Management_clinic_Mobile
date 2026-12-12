@@ -174,7 +174,7 @@ void main() {
       // Tidak ada tombol tandai tidak hadir untuk dokter (server hanya mengizinkan klinik).
       expect(find.textContaining('Tandai tidak hadir'), findsNothing);
       for (final l in ['Antrean', 'Arsip', 'Jadwal', 'Akun']) {
-        expect(find.text(l), findsWidgets);
+        expect(find.byTooltip(l), findsOneWidget);
       }
     });
 

@@ -20,6 +20,7 @@ const bookingUrl = '/janji/pilih?dokter=dr1&tanggal=2026-12-14';
 Future<void> tapConfirm(WidgetTester t) async {
   await t.scrollUntilVisible(confirmBtn, 200, scrollable: find.byType(Scrollable).first);
   await t.ensureVisible(confirmBtn);
+  await t.pump();
   await t.tap(confirmBtn);
   await t.pump();
 }
