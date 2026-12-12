@@ -44,4 +44,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 graphify-out/
-test/rules/node_modules
+
+# Konfigurasi lokal & Supabase
+config/local.json
+config/prod.json
+supabase/.temp/
+supabase/.branches/

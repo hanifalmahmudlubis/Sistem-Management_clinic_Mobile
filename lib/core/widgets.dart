@@ -1,84 +1,167 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/auth_repository.dart';
-import 'format.dart';
-import 'logic.dart';
+import 'errors.dart';
+import 'theme.dart';
 
-/// Membuat stream sekali (bukan di setiap build) dan menangani loading/error/kosong.
-/// Stream dibuat ulang hanya saat [deps] berubah.
-class StreamView<T> extends StatefulWidget {
-  const StreamView({super.key, required this.stream, required this.builder, this.deps = const []});
+/// Memuat, kosong, gagal ("Coba lagi"), atau isi. Dipakai di setiap daftar.
+class AsyncView<T> extends StatelessWidget {
+  final AsyncSnapshot<T> snapshot;
+  final Widget Function(BuildContext, T) builder;
+  final bool Function(T)? isEmpty;
+  final String emptyTitle;
+  final String emptyMessage;
+  final VoidCallback onRetry;
 
-  final Stream<T> Function() stream;
-  final Widget Function(BuildContext context, T data) builder;
-  final List<Object?> deps;
+  const AsyncView({
+    super.key,
+    required this.snapshot,
+    required this.builder,
+    required this.onRetry,
+    this.isEmpty,
+    this.emptyTitle = 'Belum ada data',
+    this.emptyMessage = '',
+  });
 
   @override
-  State<StreamView<T>> createState() => _StreamViewState<T>();
-}
-
-class _StreamViewState<T> extends State<StreamView<T>> {
-  late Stream<T> _stream = widget.stream();
-
-  @override
-  void didUpdateWidget(covariant StreamView<T> old) {
-    super.didUpdateWidget(old);
-    if (!listEquals(old.deps, widget.deps)) _stream = widget.stream();
+  Widget build(BuildContext context) {
+    if (snapshot.hasError) {
+      return MessageView(
+        icon: Icons.cloud_off_outlined,
+        title: 'Gagal memuat',
+        message: toAppException(snapshot.error!).message,
+        actionLabel: 'Coba lagi',
+        onAction: onRetry,
+      );
+    }
+    if (snapshot.connectionState != ConnectionState.done || !snapshot.hasData) {
+      return const Padding(
+        padding: EdgeInsets.all(Gap.xxl),
+        child: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat'),
+        ),
+      );
+    }
+    final data = snapshot.data as T;
+    if (isEmpty?.call(data) ?? false) {
+      return MessageView(
+        icon: Icons.search_off_outlined,
+        title: emptyTitle,
+        message: emptyMessage,
+      );
+    }
+    return builder(context, data);
   }
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<T>(
-    stream: _stream,
-    builder: (context, snap) {
-      if (snap.hasError) return ErrorView(error: snap.error!);
-      if (!snap.hasData) {
-        return const Center(
-          child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
-        );
-      }
-      return widget.builder(context, snap.data as T);
-    },
-  );
 }
 
-class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.error});
-  final Object error;
-
-  @override
-  Widget build(BuildContext context) =>
-      EmptyView(icon: Icons.cloud_off_outlined, title: 'Gagal memuat data', message: friendlyError(error));
-}
-
-class EmptyView extends StatelessWidget {
-  const EmptyView({super.key, required this.icon, required this.title, this.message, this.action});
+/// Pesan tengah layar: ikon, judul, penjelasan, dan satu aksi opsional.
+class MessageView extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String? message;
-  final Widget? action;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  const MessageView({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message = '',
+    this.actionLabel,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: t.colorScheme.outline),
-            const SizedBox(height: 12),
-            Text(title, style: t.textTheme.titleMedium, textAlign: TextAlign.center),
-            if (message != null) ...[
-              const SizedBox(height: 6),
+        padding: const EdgeInsets.all(Gap.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 40, color: t.colorScheme.onSurfaceVariant),
+              const SizedBox(height: Gap.md),
               Text(
-                message!,
-                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                title,
+                style: t.textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
+              if (message.isNotEmpty) ...[
+                const SizedBox(height: Gap.sm),
+                Text(
+                  message,
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (actionLabel != null) ...[
+                const SizedBox(height: Gap.lg),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ],
             ],
-            if (action != null) ...[const SizedBox(height: 16), action!],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum StatusTone { good, warn, neutral }
+
+/// Status = ikon + teks (+ warna). Tidak pernah hanya warna.
+class StatusLabel extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final StatusTone tone;
+  const StatusLabel({
+    super.key,
+    required this.label,
+    required this.icon,
+    this.tone = StatusTone.neutral,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (bg, fg) = switch (tone) {
+      StatusTone.good => (
+        dark ? const Color(0xFF123A24) : AppColors.okSoft,
+        dark ? AppColors.okDark : AppColors.ok,
+      ),
+      StatusTone.warn => (
+        s.secondaryContainer,
+        dark ? AppColors.saffronDark : AppColors.saffron,
+      ),
+      StatusTone.neutral => (s.primaryContainer, s.onPrimaryContainer),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Gap.md,
+          vertical: Gap.xs + 1,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: fg),
+            const SizedBox(width: Gap.xs + 2),
+            Flexible(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -86,152 +169,24 @@ class EmptyView extends StatelessWidget {
   }
 }
 
-/// Warna status konsisten di seluruh aplikasi; selalu disertai teks (tidak mengandalkan warna saja).
-class StatusChip extends StatelessWidget {
-  const StatusChip(this.status, {super.key});
-  final String status;
-
-  static Color colorOf(String s) => switch (s) {
-    ApptStatus.pending => const Color(0xFFB45309),
-    ApptStatus.confirmed => const Color(0xFF1D4ED8),
-    ApptStatus.checkedIn => const Color(0xFF7E22CE),
-    ApptStatus.inProgress => const Color(0xFF0E7490),
-    ApptStatus.completed => const Color(0xFF047857),
-    ApptStatus.cancelled => const Color(0xFFB91C1C),
-    _ => const Color(0xFF475569),
-  };
-
-  @override
-  Widget build(BuildContext context) => Pill(label: ApptStatus.labels[status] ?? status, color: colorOf(status));
-}
-
-/// Label status minimalis: titik warna + teks (makna tidak bergantung pada warna saja).
-class Pill extends StatelessWidget {
-  const Pill({super.key, required this.label, required this.color});
+/// Tombol utama: mengunci diri selama [onPressed] berjalan (mencegah ketukan ganda).
+/// [busy] dari luar (mis. layar lain sedang memproses) ikut mengunci dan menampilkan indikator.
+class PrimaryButton extends StatefulWidget {
   final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
-      const SizedBox(width: 6),
-      Text(
-        label,
-        style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
-      ),
-    ],
-  );
-}
-
-class InitialsAvatar extends StatelessWidget {
-  const InitialsAvatar(this.name, {super.key, this.radius = 22});
-  final String name;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: c.surfaceContainerHighest,
-      foregroundColor: c.onSurfaceVariant,
-      child: Text(
-        initials(name),
-        style: TextStyle(fontWeight: FontWeight.w600, fontSize: radius * 0.65),
-      ),
-    );
-  }
-}
-
-class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.trailing, this.inset = true});
-  final String text;
-  final Widget? trailing;
-  final bool inset; // false bila induknya sudah ber-padding horizontal
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(inset ? 16 : 0, 24, inset ? 16 : 0, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(text, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ),
-        ?trailing,
-      ],
-    ),
-  );
-}
-
-class InfoRow extends StatelessWidget {
-  const InfoRow({super.key, required this.icon, required this.label, required this.value});
-  final IconData icon;
-  final String label, value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: t.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                Text(value.isEmpty ? '-' : value, style: t.textTheme.bodyLarge),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Angka ringkas (dashboard): nilai besar + label kecil, tanpa ikon dekoratif.
-class Metric extends StatelessWidget {
-  const Metric({super.key, required this.label, required this.value});
-  final String label, value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-        Text(label, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-      ],
-    );
-  }
-}
-
-/// Tombol dengan indikator loading; mencegah tap ganda saat aksi berjalan.
-class LoadingButton extends StatefulWidget {
-  const LoadingButton({super.key, required this.label, required this.onPressed, this.icon});
-  final String label;
-  final IconData? icon;
   final Future<void> Function()? onPressed;
+  final IconData? icon;
+  final bool busy;
+  const PrimaryButton({super.key, required this.label, required this.onPressed, this.icon, this.busy = false});
 
   @override
-  State<LoadingButton> createState() => _LoadingButtonState();
+  State<PrimaryButton> createState() => _PrimaryButtonState();
 }
 
-class _LoadingButtonState extends State<LoadingButton> {
+class _PrimaryButtonState extends State<PrimaryButton> {
   bool _busy = false;
 
   Future<void> _run() async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await widget.onPressed!();
@@ -241,62 +196,30 @@ class _LoadingButtonState extends State<LoadingButton> {
   }
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: _busy || widget.onPressed == null ? null : _run,
-    icon: _busy
-        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-        : Icon(widget.icon ?? Icons.check),
-    label: Text(widget.label),
-  );
-}
-
-void showSnack(BuildContext context, String message, {bool error = false}) {
-  final c = Theme.of(context).colorScheme;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? c.error : null, behavior: SnackBarBehavior.floating));
-}
-
-/// Jalankan aksi async dengan pesan sukses/gagal yang ramah. Mengembalikan true bila sukses.
-Future<bool> runAction(BuildContext context, Future<void> Function() action, {String? success}) async {
-  try {
-    await action();
-    if (context.mounted && success != null) showSnack(context, success);
-    return true;
-  } catch (e) {
-    if (context.mounted) showSnack(context, friendlyError(e), error: true);
-    return false;
+  Widget build(BuildContext context) {
+    final working = _busy || widget.busy;
+    final enabled = widget.onPressed != null && !working;
+    final child = working
+        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+        : Text(widget.label, textAlign: TextAlign.center);
+    final style = FilledButton.styleFrom(minimumSize: const Size.fromHeight(48));
+    return widget.icon == null || working
+        ? FilledButton(style: style, onPressed: enabled ? _run : null, child: child)
+        : FilledButton.icon(style: style, onPressed: enabled ? _run : null, icon: Icon(widget.icon), label: child);
   }
 }
 
-Future<bool> confirm(BuildContext context, {required String title, required String message, String ok = 'Ya', bool danger = false}) async {
-  final res = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-        FilledButton(
-          style: danger ? FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error) : null,
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(ok),
-        ),
-      ],
+/// Tengah dan batasi lebar isi pada layar lebar.
+class ContentWidth extends StatelessWidget {
+  final Widget child;
+  const ContentWidth({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+      child: child,
     ),
   );
-  return res ?? false;
 }
-
-/// Dropdown jenis kelamin dipakai di beberapa form.
-const genders = {'L': 'Laki-laki', 'P': 'Perempuan'};
-
-Future<DateTime?> pickBirthDate(BuildContext context, DateTime? initial) => showDatePicker(
-  context: context,
-  initialDate: initial ?? DateTime(1990),
-  firstDate: DateTime(1900),
-  lastDate: DateTime.now(),
-  helpText: 'Tanggal lahir',
-);
-
-void push(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));

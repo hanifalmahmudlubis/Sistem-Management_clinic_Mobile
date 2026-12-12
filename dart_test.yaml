@@ -1,0 +1,3 @@
+tags:
+  integration:
+    description: Tes terhadap Supabase lokal (butuh `npx supabase@3.5.0 start`).

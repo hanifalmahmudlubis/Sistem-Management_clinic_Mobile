@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0E7C86",
     "theme_color": "#0E7C86",
-    "description": "A new Flutter project.",
+    "description": "Janji temu klinik di Kota Medan.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -1,117 +1,68 @@
-# PRD — KlinikKu: Aplikasi Manajemen Klinik (Multi-Klinik / White-Label)
+# PRD: KlinikKu v3
 
-> Status: v2.0 (perombakan total dari v1 `projectcrudhanif`)
-> Target: dapat dijual ke klinik mana pun (klinik umum, gigi, kecantikan, bidan, fisioterapi, hewan) tanpa mengubah kode.
+> Status: v3, branch `development`. Spesifikasi lengkap dan alasan keputusan: `docs/SPESIFIKASI.md`.
+> Arsitektur: `docs/ARCHITECTURE.md`. Privasi: `docs/PRIVACY.md`. Pemasangan: `docs/SETUP.md`.
 
 ## 1. Masalah
 
-Aplikasi v1 hanya untuk satu klinik, peran cuma `user`/`admin`, tidak ada aturan keamanan Firestore, jadwal dokter
-tidak dipakai saat booking (bisa double-booking), tidak ada antrean, rekam medis tidak punya UI, dan tidak ada
-pembayaran. Tidak layak dijual.
+Warga Medan yang mencari klinik harus menelepon satu per satu, tidak tahu slot kosong, dan tidak bisa memantau antrean. Klinik kecil
+mencatat janji di kertas atau chat, sehingga terjadi dobel jadwal, pasien tak hadir tanpa kabar, dan tagihan tak tercatat. Aplikasi
+v2 melayani satu klinik saja (pasien harus punya kode klinik dan login lebih dulu) dan tidak bisa dipakai masyarakat umum.
 
-## 2. Tujuan produk
+## 2. Tujuan
 
-1. **Satu aplikasi, banyak klinik.** Setiap klinik adalah *tenant* terpisah; data antar-klinik tidak bisa saling dibaca.
-2. **Self-service onboarding.** Pemilik klinik mendaftar → klinik langsung aktif → dapat **kode klinik** 6 karakter
-   untuk dibagikan ke staf dan pasien.
-3. **Alur klinik lengkap:** booking → konfirmasi → check-in (nomor antrean) → pemeriksaan (rekam medis SOAP) →
-   tagihan → pembayaran.
-4. **White-label ringan:** nama, kontak, jam buka, warna tema aplikasi, durasi slot diatur per klinik dari aplikasi.
+1. Orang tanpa akun bisa melihat klinik, dokter, dan slot kosong.
+2. User baru bisa dari "Buat janji" sampai janji tersimpan **tanpa membuat password** (Google atau kode 6 angka lewat email).
+3. Klinik yang belum disetujui admin tidak pernah tampil sebagai klinik terverifikasi dan tidak bisa menerima janji.
+4. Rekam medis hanya terbaca oleh dokter penulisnya dan pasiennya; dibuktikan tes di database.
+5. Tidak ada dua orang yang mendapat slot yang sama.
+6. Semua berjalan tanpa biaya bulanan.
 
-### Bukan tujuan v2 (sengaja ditunda)
+Dianggap gagal bila klinik palsu bisa menerima pasien, petugas klinik atau admin bisa membaca rekam medis lewat aplikasi, atau dua
+orang mendapat slot yang sama.
 
-- Integrasi BPJS / SATUSEHAT, menautkan akun dokter ke profil dokter (filter "pasien saya"), payment gateway, notifikasi push/WhatsApp, upload foto/logo (butuh Firebase Storage
-  berbayar), laporan PDF, multi-cabang per klinik. Dicatat di §8.
+## 3. Pengguna
 
-## 3. Peran (role)
+| Peran | Kebutuhan utama |
+|---|---|
+| Tamu / pasien | menemukan klinik terpercaya, memesan, tahu giliran, menyimpan hasil periksa |
+| Klinik | tampil terverifikasi, mengatur dokter dan jadwal, menerima dan mendaftarkan kedatangan pasien, menagih, melihat laporan |
+| Dokter | melihat antrean sendiri, memanggil pasien, menulis rekam medis yang hanya ia dan pasien baca |
+| Admin (pemilik proyek) | memeriksa klinik dan dokter, membekukan yang bermasalah, menindak laporan, meninjau log |
 
-| Role | Siapa | Hak utama |
-|---|---|---|
-| `owner` | Pemilik klinik (yang mendaftarkan klinik) | Semua hak admin + tidak bisa diturunkan |
-| `admin` | Manajer klinik | Pengaturan klinik, dokter, layanan & tarif, anggota/role, semua data |
-| `receptionist` | Resepsionis / kasir | Pasien, janji temu, antrean, tagihan & pembayaran |
-| `doctor` | Dokter | Antrean & janji temu, rekam medis (SOAP + resep) |
-| `patient` | Pasien | Booking online, lihat/batalkan janji sendiri, lihat rekam medis & tagihan sendiri |
+## 4. Fitur
 
-Akun baru yang bergabung dengan kode klinik selalu menjadi `patient`. Owner/admin menaikkan role staf di menu
-**Anggota**. Ini mencegah orang luar mengangkat dirinya sendiri menjadi staf.
+Ringkasan per peran ada di README. Aturan penting:
 
-## 4. Fitur & acceptance criteria
+* **Booking:** slot dari jadwal mingguan dokter (durasi default 30 menit), sampai 30 hari ke depan, anti dobel dijamin exclusion constraint (rentang waktu tumpang tindih) di
+  database. Maksimal 3 janji mendatang per user dan 1 janji per klinik per hari. Batal atau ubah jadwal sampai 2 jam sebelum mulai,
+  maksimal 2 kali ubah.
+* **Dokter:** mengubah nama, spesialisasi, atau SIP dokter yang sudah disetujui mengembalikannya ke `pending` (diperiksa ulang admin); tarif, bio, dan durasi tidak.
+* **Antrean:** check-in dengan kode booking atau QR pada hari janji memberi nomor antrean per dokter per hari; pasien melihat nomor, yang sedang
+  diperiksa, dan sisa di depannya tanpa nama pasien lain. Pasien datang langsung dilayani tanpa mengambil slot; hanya kode pasien (sekali
+  pakai, 10 menit) yang menautkannya ke akun.
+* **Verifikasi klinik:** data izin, NIB, SIP penanggung jawab, alamat, kecamatan, telepon; admin wajib mencentang empat pemeriksaan
+  (izin, NIB di OSS, SIP, telepon ke nomor dari sumber lain). Perubahan data penting setelah disetujui berupa usulan yang diputuskan admin.
+* **Rekam medis:** SOAP + resep + catatan untuk pasien; terkirim tidak bisa diubah (koreksi lewat catatan tambahan); resep bisa dicetak PDF.
+* **Tagihan:** catatan pembayaran di klinik (tunai, transfer, QRIS milik klinik, debit); total dihitung database; lunas tidak bisa diubah; salah catat dibatalkan dengan alasan.
+* **Ulasan dan laporan pengguna:** satu ulasan per janji selesai, nama disamarkan; klinik membalas; admin menyembunyikan.
+* **Laporan klinik:** per rentang tanggal WIB: janji, selesai, batal, tidak hadir, belum selesai, pendapatan lunas per dokter; ekspor CSV.
+* **Pengingat:** notifikasi lokal H-1 pukul 18.00 dan 2 jam sebelum janji.
+* **Hapus akun pasien:** data kontak dianonimkan, janji mendatang dibatalkan, rekam medis tetap pada dokter penulis.
 
-### 4.1 Autentikasi & onboarding
-- Login email/password, lupa password (email reset dari Firebase).
-- **Daftar klinik baru**: data pemilik + nama klinik → membuat `clinics/{id}`, `clinicCodes/{code}`, `users/{uid}`
-  (role `owner`) dalam satu *batch* atomik.
-- **Daftar sebagai pasien/staf**: data diri + kode klinik → kode divalidasi → `users/{uid}` (role `patient`) +
-  `clinics/{id}/patients/{uid}` (nomor RM otomatis).
-- Akun tanpa klinik (mis. data rusak) diarahkan ke layar "Gabung / Buat klinik", bukan crash.
+## 5. Di luar cakupan
 
-### 4.2 Dashboard staf
-- Kartu: janji hari ini, menunggu konfirmasi, sedang antre, pendapatan hari ini (tagihan lunas).
-- Daftar antrean hari ini, urut nomor antrean, aksi cepat sesuai status.
+Booking untuk keluarga, chat dokter, pembayaran online, integrasi BPJS, unggah dokumen izin, klinik di luar Kota Medan, multi-cabang,
+push notification server, pemindahan data Firebase v2, tema per klinik, akun petugas terpisah, enkripsi ujung ke ujung.
 
-### 4.3 Dokter & jadwal
-- CRUD dokter: nama, spesialisasi, telepon, email, bio, tarif konsultasi, aktif/nonaktif.
-- Jadwal mingguan: per hari, jam mulai–selesai (boleh kosong = libur). Slot dibangkitkan otomatis dari
-  durasi slot klinik (default 30 menit).
-- Dokter nonaktif tidak muncul di booking.
+## 6. Kriteria penerimaan
 
-### 4.4 Janji temu & antrean
-- Booking: pilih dokter → tanggal (maks 30 hari ke depan) → slot yang **masih tersedia** → keluhan.
-- **Anti double-booking**: slot dikunci dengan dokumen `slots/{doctorId_tanggal_jam}` di dalam transaksi.
-  Dua orang memilih slot sama → yang kedua mendapat pesan "slot sudah diambil".
-- Slot yang sudah lewat (hari ini) tidak ditampilkan.
-- Status: `pending → confirmed → checked_in → in_progress → completed`; cabang `cancelled` dan `no_show`.
-  Transisi di luar tabel ditolak (lihat ARCHITECTURE §5).
-- Check-in memberi **nomor antrean harian** (counter per tanggal, transaksi).
-- Batal/no-show melepas kunci slot.
-- Pasien hanya bisa membatalkan janji miliknya yang berstatus `pending`/`confirmed`.
-- Staf bisa membuat janji untuk pasien walk-in.
+* `flutter analyze` bersih; `flutter test --exclude-tags integration`, `flutter test --tags integration`, `supabase test db`, dan `node --test "tool/*.test.mjs"` lulus.
+* Tes alur lengkap: klinik daftar, admin setujui, dokter diundang dan disetujui, tamu melihat slot, user booking (dua pemesan: satu `slot_taken`), check-in,
+  pemeriksaan, rekam medis dibaca pasien, tagihan lunas, ulasan, klinik dibekukan; klinik dan admin selalu membaca nol rekam medis.
+* Build APK dan web berhasil. Aplikasi memuat satu URL dan kunci publik Supabase; tidak ada kunci `service_role` di aplikasi atau repo.
 
-### 4.5 Pasien
-- Daftar + pencarian (nama, no. RM, telepon). Tambah pasien walk-in tanpa akun.
-- Resepsionis tidak dapat membaca isi rekam medis; dokter tidak melihat tagihan (pembatasan di rules + UI).
-- Detail: identitas, riwayat janji, rekam medis, tagihan.
-- Nomor RM otomatis `RM-000001` per klinik (counter transaksi).
+## 7. Risiko dan batasan
 
-### 4.6 Rekam medis (EMR sederhana, format SOAP)
-- Dibuat dokter/admin dari janji temu yang sedang diperiksa: Subjective, Objective, Assessment (diagnosis),
-  Plan, resep (daftar baris obat), catatan.
-- Menyimpan rekam medis otomatis menyelesaikan janji temu (`completed`).
-- Pasien bisa membaca rekam medisnya sendiri (read-only).
-
-### 4.7 Layanan, tagihan & pembayaran
-- Master layanan/tarif (mis. "Konsultasi Umum", "Cabut Gigi") + aktif/nonaktif.
-- Tagihan dari janji temu: tarif dokter otomatis + layanan tambahan + jumlah; total dihitung ulang di aplikasi.
-- Status `unpaid → paid` dengan metode (tunai, transfer, QRIS, debit, asuransi). Nomor tagihan `INV-YYYYMMDD-NNN`.
-
-### 4.8 Pengaturan klinik (white-label)
-- Nama, alamat, telepon, email, deskripsi, jam operasional, durasi slot, **warna tema** (8 pilihan) → seluruh
-  aplikasi berganti warna untuk klinik itu.
-- Lihat & bagikan kode klinik, buat ulang kode.
-- Anggota: ubah role (`patient/receptionist/doctor/admin`).
-
-### 4.9 Profil
-- Ubah nama, telepon, alamat, jenis kelamin, tanggal lahir. Logout.
-
-## 5. Kebutuhan non-fungsional
-- **Keamanan:** Firestore Security Rules berbasis tenant + role (deny by default). Validasi di form *dan* di rules.
-- **Konsistensi:** booking, check-in, nomor RM, nomor tagihan memakai transaksi Firestore.
-- **UX:** Material 3, bahasa Indonesia, state loading/kosong/error di setiap daftar, bisa dipakai satu tangan.
-- **Kinerja:** query dibatasi per tanggal / per pasien; indeks komposit disediakan di `firestore.indexes.json`.
-- **Kualitas:** logika murni (slot, transisi status, total tagihan, format) punya unit test.
-
-## 6. Metrik keberhasilan (untuk penjualan)
-- Klinik baru aktif < 3 menit setelah instal.
-- 0 kasus double-booking.
-- Alur pasien datang → bayar selesai di aplikasi tanpa kertas.
-
-## 7. Risiko & asumsi
-- **Asumsi:** satu akun = satu klinik. Dokter yang praktik di 2 klinik butuh 2 akun (dicatat sebagai batasan).
-- **Risiko privasi:** rekam medis adalah data sensitif. Rules membatasi akses; klinik tetap wajib mengikuti
-  regulasi (Permenkes 24/2022 tentang Rekam Medis Elektronik) — aplikasi ini **belum** tersertifikasi untuk itu.
-- **Risiko biaya:** rules memakai `get()` (biaya baca tambahan per request). Wajar sampai skala ratusan klinik.
-
-## 8. Backlog v3
-Notifikasi (FCM/WhatsApp), upload logo & lampiran (Storage), laporan & export PDF/Excel, payment gateway,
-SATUSEHAT, multi-cabang, langganan/billing SaaS per klinik, Cloud Functions untuk statistik agregat, mode offline.
+Lihat "Batasan yang diterima" di README. Risiko terbesar: klinik palsu yang lolos pemeriksaan manual, dan pemilik proyek yang bisa
+membuka database. Penanggulangan: pemeriksaan empat centang, laporan pengguna, pembekuan cepat, dan log tindakan yang tidak bisa diubah.

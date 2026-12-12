@@ -1,81 +1,101 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/auth_repository.dart';
-import '../data/clinic_repository.dart';
-import '../models/models.dart';
+import '../models/account.dart';
 
-enum SessionStatus { loading, signedOut, noProfile, noClinic, ready }
+enum SessionStage { loading, loadFailed, guest, needsProfile, needsMfaEnroll, needsMfaCode, needsPasswordSignIn, ready }
 
-/// Sumber kebenaran untuk user yang login + klinik aktif. Mendengarkan perubahan secara real-time,
-/// jadi perubahan role atau pengaturan klinik langsung terlihat tanpa login ulang.
+/// Menentukan tahap sesi dari potret autentikasi (fungsi murni, mudah dites).
+///
+/// Hak mitra (klinik, dokter, admin) hanya efektif bila sesi masuk dengan password
+/// DAN lolos authenticator (aal2). Sesi lewat kode email atau Google tidak pernah
+/// memenuhi alur mitra, sekalipun kemudian memasukkan authenticator (amr tanpa `password`).
+SessionStage computeStage(AuthSnapshot s) {
+  if (!s.signedIn) return SessionStage.guest;
+  final role = s.account?.role ?? Role.user;
+
+  // Calon mitra: role masih `user` tetapi masuk memakai password (pendaftaran mitra).
+  final partnerPath = role.isPartner || s.viaPassword;
+  if (!partnerPath) {
+    return (s.account?.isComplete ?? false) ? SessionStage.ready : SessionStage.needsProfile;
+  }
+  if (!s.viaPassword) return SessionStage.needsPasswordSignIn;
+  if (s.totpFactorId == null) return SessionStage.needsMfaEnroll;
+  if (!s.aal2) return SessionStage.needsMfaCode;
+  return SessionStage.ready;
+}
+
 class Session extends ChangeNotifier {
-  Session(this.auth, {FirebaseFirestore? db}) : _db = db {
-    _authSub = auth.authChanges().listen(_onAuth);
+  Session(this._repo) {
+    _sub = _repo.authChanges.listen((_) => refresh());
+    refresh();
   }
 
-  final AuthRepository auth;
-  final FirebaseFirestore? _db; // diisi saat test (fake Firestore)
-  StreamSubscription<User?>? _authSub;
-  StreamSubscription<AppUser?>? _userSub;
-  StreamSubscription<Clinic>? _clinicSub;
+  final AuthRepository _repo;
+  late final StreamSubscription<void> _sub;
+  SessionStage _stage = SessionStage.loading;
+  AuthSnapshot _snapshot = const AuthSnapshot.guest();
+  int _generation = 0;
+  Future<void>? _running;
+  bool _disposed = false;
 
-  SessionStatus status = SessionStatus.loading;
-  AppUser? user;
-  Clinic? clinic;
-  ClinicRepository? repo;
+  SessionStage get stage => _stage;
+  Account? get account => _snapshot.account;
+  Role? get role => _snapshot.account?.role;
+  String? get email => _snapshot.email;
+  String? get totpFactorId => _snapshot.totpFactorId;
 
-  void _onAuth(User? u) {
-    _userSub?.cancel();
-    _clinicSub?.cancel();
-    user = null;
-    clinic = null;
-    repo = null;
-    if (u == null) {
-      _set(SessionStatus.signedOut);
-      return;
+  /// Masuk memakai password (jalur mitra: klinik, dokter, admin, atau calon mitra).
+  bool get viaPassword => _snapshot.viaPassword;
+
+  /// Memuat ulang keadaan masuk. Permintaan yang tumpang tindih digabung: hasil yang
+  /// diterapkan selalu dari pemuatan terbaru, dan semua pemanggil menunggu sampai itu selesai.
+  Future<void> refresh() {
+    _generation++;
+    return _running ??= _drain();
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (!_disposed) {
+        final generation = _generation;
+        AuthSnapshot snap;
+        try {
+          snap = await _repo.loadSnapshot();
+        } catch (_) {
+          if (_disposed) return;
+          if (generation != _generation) continue; // ada permintaan baru (mis. keluar) selagi memuat
+          // Galat sementara (mis. offline). Pengguna dengan sesi tersimpan tidak boleh melihat UI tamu:
+          // pemuatan pertama gagal -> loadFailed (ada tombol coba lagi); selanjutnya keadaan terakhir dipertahankan.
+          if (_stage == SessionStage.loading) {
+            _stage = SessionStage.loadFailed;
+            notifyListeners();
+          }
+          return;
+        }
+        if (_disposed) return;
+        if (generation != _generation) continue; // ada permintaan baru selagi memuat
+        _snapshot = snap;
+        _stage = computeStage(snap);
+        notifyListeners();
+        return;
+      }
+    } finally {
+      _running = null;
     }
-    _set(SessionStatus.loading);
-    _userSub = auth.userStream(u.uid).listen(_onUser, onError: (_) => _set(SessionStatus.noProfile));
   }
 
-  void _onUser(AppUser? u) {
-    user = u;
-    if (u == null) return _set(SessionStatus.noProfile);
-    final cid = u.clinicId;
-    if (cid == null || cid.isEmpty) {
-      _clinicSub?.cancel();
-      clinic = null;
-      repo = null;
-      return _set(SessionStatus.noClinic);
-    }
-    if (repo?.clinicId != cid) {
-      _clinicSub?.cancel();
-      repo = ClinicRepository(cid, db: _db);
-      _clinicSub = repo!.clinicStream().listen((c) {
-        clinic = c;
-        _set(SessionStatus.ready);
-      }, onError: (_) => _set(SessionStatus.noClinic));
-    } else if (clinic != null) {
-      _set(SessionStatus.ready);
-    }
+  Future<void> signOut() async {
+    await _repo.signOut();
+    await refresh();
   }
-
-  void _set(SessionStatus s) {
-    status = s;
-    notifyListeners();
-  }
-
-  Future<void> signOut() => auth.signOut();
 
   @override
   void dispose() {
-    _authSub?.cancel();
-    _userSub?.cancel();
-    _clinicSub?.cancel();
+    _disposed = true;
+    _sub.cancel();
     super.dispose();
   }
 }

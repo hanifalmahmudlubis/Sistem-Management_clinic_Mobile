@@ -1,173 +1,153 @@
-# Arsitektur — KlinikKu v2
+# Arsitektur: KlinikKu v3
 
-## 1. Ringkasan
+## 1. Gambaran
 
-- **Client:** Flutter (Material 3), satu codebase Android / iOS / Web.
-- **Backend:** Firebase Authentication + Cloud Firestore. Tidak ada server sendiri; keamanan sepenuhnya di
-  `firestore.rules`.
-- **State:** `provider` + satu `ChangeNotifier` (`Session`) untuk user & klinik aktif. Data daftar dibaca lewat
-  `StreamBuilder` langsung dari repository (real-time, tanpa cache manual).
-- **Multi-tenant:** semua data operasional berada di bawah `clinics/{clinicId}/...`, sehingga rules cukup
-  memeriksa "apakah user anggota klinik ini & apa role-nya".
+Satu aplikasi Flutter untuk semua peran, berbicara langsung ke Supabase (PostgreSQL + Auth + Realtime) lewat PostgREST dan RPC.
+Tidak ada server sendiri. **Seluruh aturan akses dan perubahan status ada di database**: tabel dilindungi RLS (default tolak),
+tulis lewat fungsi `security definer`, dan layar hanya mencerminkan aturan itu.
 
 ```mermaid
 flowchart LR
-  UI[Screens / Widgets] --> S[Session ChangeNotifier]
-  UI --> R[ClinicRepository]
-  S --> A[AuthRepository]
-  A --> FA[(Firebase Auth)]
-  A --> FS[(Firestore)]
-  R --> FS
-  R --> L[core/logic.dart\nfungsi murni + unit test]
-  FS --- RULES{{firestore.rules\ntenant + role}}
+  subgraph Klien["Flutter (Android, web)"]
+    UI[features/*] --> Repo[data/* repositori]
+    Repo --> SDK[supabase_flutter]
+    UI --> Sess[state/Session + router gerbang]
+    UI --> Rem[core/reminders: notifikasi lokal]
+  end
+  SDK -->|HTTPS REST/RPC, JWT| API[PostgREST]
+  SDK -->|WebSocket| RT[Realtime]
+  SDK -->|OTP, password, TOTP| Auth[GoTrue / Auth]
+  API --> DB[(PostgreSQL: RLS + fungsi definer)]
+  RT --> DB
+  Auth --> DB
+  Cron[pg_cron 01.00 WIB] --> DB
+  Auth -->|SMTP sendiri| Mail[(Penyedia email gratis)]
 ```
 
-## 2. Struktur folder
+Kunci yang ada di aplikasi hanya URL dan **anon key** (lewat `--dart-define-from-file`, tidak di-commit) serta Google web client ID.
+Kunci `service_role` tidak pernah dipakai di aplikasi, repo, maupun tes.
 
-```
-lib/
-  main.dart                 // init Firebase + locale, runApp
-  app.dart                  // MaterialApp, tema dari warna klinik, gerbang auth (AuthGate)
-  core/
-    logic.dart              // LOGIKA MURNI: slot, transisi status, total tagihan, format nomor (di-unit-test)
-    format.dart             // format Rupiah & tanggal Indonesia
-    validators.dart         // validasi form
-    widgets.dart            // komponen UI bersama (StatusChip, EmptyView, AsyncList, dsb.)
-  models/models.dart        // data class + fromDoc/toMap
-  data/
-    auth_repository.dart    // login, daftar klinik, daftar pasien via kode, profil
-    clinic_repository.dart  // semua operasi Firestore per klinik (transaksi booking, antrean, tagihan)
-  state/session.dart        // user + klinik aktif, refresh, logout
-  features/
-    auth/                   // login, daftar, lupa password, layar tanpa-klinik
-    shell/                  // navigasi bawah sesuai role
-    dashboard/              // dashboard staf + antrean hari ini
-    appointments/           // daftar, booking, detail + aksi status
-    patients/               // daftar, form, detail
-    doctors/                // daftar, form + editor jadwal
-    records/                // form SOAP, tampilan rekam medis
-    billing/                // daftar tagihan, form tagihan, pembayaran
-    settings/               // pengaturan klinik, layanan, anggota, profil
-    patient/                // beranda pasien
-test/
-  logic_test.dart           // unit test logika murni
-  app_flow_test.dart        // smoke test alur app dengan Firestore/Auth palsu (+ generator screenshot)
-  rules/rules.test.mjs      // uji firestore.rules di Firebase Emulator
-```
+## 2. Lapisan klien
 
-Aturan dependensi: `features → data/state → models/core`. `core/logic.dart` tidak mengimpor Flutter/Firebase
-agar bisa di-test cepat.
+* `lib/data/*`: satu repositori abstrak per area (katalog, pasien, klinik, dokter, admin, auth) dengan implementasi Supabase; tes memakai fake di `test/fakes`.
+  Satu-satunya tempat yang memanggil Supabase. Galat dipetakan ke pesan Indonesia lewat `core/errors.dart`.
+* `lib/state/session.dart`: tahap sesi (tamu, perlu profil, perlu daftar/tantangan MFA, siap) dan peran. `router.dart` (go_router) memakainya sebagai gerbang;
+  gerbang di layar hanya kenyamanan, penjaga sebenarnya di database.
+* `lib/core`: tema (`docs/DESIGN_SYSTEM.md`), `wib.dart` (semua jam ditampilkan WIB), validator, logika murni (slot, tagihan, laporan, CSV), pengingat.
+* `lib/features`: layar per area, dibagi per peran. Tab dan navigasi menyesuaikan peran (pasien, mitra klinik, dokter, admin).
 
-## 3. Model data Firestore
+## 3. Login dan tingkat jaminan
 
-```mermaid
-erDiagram
-  users ||--o| clinics : "clinicId"
-  clinics ||--|| clinicCodes : "code"
-  clinics ||--o{ patients : ""
-  clinics ||--o{ doctors : ""
-  clinics ||--o{ services : ""
-  clinics ||--o{ appointments : ""
-  clinics ||--o{ slots : "kunci anti double-booking"
-  clinics ||--o{ records : ""
-  clinics ||--o{ invoices : ""
-  clinics ||--o{ counters : "antrean, RM, invoice"
-  patients ||--o{ appointments : "patientId"
-  doctors ||--o{ appointments : "doctorId"
-  appointments ||--o| records : "appointmentId"
-  appointments ||--o| invoices : "appointmentId"
-```
+| Peran | Metode | Syarat di database |
+|---|---|---|
+| User | Google atau kode email 6 angka (tanpa password) | sesi apa pun yang valid |
+| Klinik, dokter, admin | email + password (min. 12) lalu TOTP | sesi `aal2` dengan metode `password` dan `totp`; jika tidak, nol baris atau `forbidden` |
 
-| Path | Field penting |
-|---|---|
-| `users/{uid}` | name, email, phone, address, gender, birthDate, **clinicId**, **role**, createdAt |
-| `clinics/{cid}` | name, address, phone, email, description, openingHours, slotMinutes, colorValue, code, ownerId |
-| `clinicCodes/{CODE}` | clinicId |
-| `clinics/{cid}/patients/{pid}` | mrn, name, phone, gender, birthDate, address, userId? (pid = uid jika punya akun) |
-| `clinics/{cid}/doctors/{id}` | name, specialization, phone, email, bio, fee, active, schedule `{ "1": {"start":"08:00","end":"12:00"}, ... }` (1=Senin … 7=Minggu) |
-| `clinics/{cid}/services/{id}` | name, price, active |
-| `clinics/{cid}/appointments/{id}` | patientId, patientName, doctorId, doctorName, date `yyyy-MM-dd`, time `HH:mm`, status, complaint, queueNumber?, createdBy |
-| `clinics/{cid}/slots/{doctorId_date_time}` | appointmentId |
-| `clinics/{cid}/records/{id}` | appointmentId, patientId, doctorId, subjective, objective, assessment, plan, prescriptions[], notes, date |
-| `clinics/{cid}/invoices/{id}` | number, appointmentId, patientId, patientName, items[{name,price,qty}], total, status, method, paidAt |
-| `clinics/{cid}/counters/{key}` | value (key: `mrn`, `queue_yyyy-MM-dd`, `inv_yyyyMMdd`) |
+Fungsi `private.is_strong()` memeriksa `aal` dan `amr` pada JWT. Kode email tidak pernah cukup untuk peran mitra (diuji, termasuk skenario pre-hijack).
 
-Tanggal janji disimpan sebagai string `yyyy-MM-dd` + `HH:mm` (bukan Timestamp) agar tidak bergeser zona waktu
-dan bisa dipakai sebagai kunci slot.
+## 4. Model data (ringkas)
 
-## 4. Alur utama
+| Kelompok | Tabel | Catatan |
+|---|---|---|
+| Identitas | `profiles` (peran, nama, telepon, persetujuan), `audit_logs` | peran tak bisa diubah pemilik akun; log hanya bisa ditambah |
+| Katalog | `specialties`, `clinics`, `clinic_licenses`, `doctors`, `doctor_licenses`, `doctor_sessions`, `directory_clinics` | data izin terpisah dari data publik klinik |
+| Verifikasi | `clinic_changes`, `clinic_checks`, `doctor_invites`, `invite_attempts` | kode undangan hanya disimpan sebagai hash |
+| Janji | `appointments`, `appointment_notes` (keluhan), `health_profiles`, `doctor_time_off`, `queue_states`, `patient_codes`, `notifications` | keluhan di tabel terpisah karena RLS per baris |
+| Rekam dan tagihan | `medical_records`, `record_addenda`, `services`, `invoices`, `invoice_items`, `invoice_counters` | rekam tak bisa diubah/dihapus |
+| Keterlibatan | `favorites`, `reviews`, `abuse_reports` | kolom identitas ulasan tak terbaca tamu |
 
-### 4.1 Booking (anti double-booking)
+Fungsi publik (RPC) utama: `book`, `reschedule`, `cancel_my_appointment`, `available_slots`, `check_in`, `add_walk_in`, `call_next`, `skip_patient`,
+`submit_record`, `create_invoice`, `pay_invoice`, `void_invoice`, `start_clinic`, `save_clinic_draft`, `submit_clinic`, `decide_clinic`, `decide_doctor`,
+`suspend_clinic`, `add_review`, `clinic_report`, `delete_my_account`, dan lain-lain (daftar penuh di `supabase/migrations`).
+
+## 5. Matriks peran dan akses (ringkas)
+
+| Data | Tamu | Pasien | Klinik | Dokter | Admin |
+|---|---|---|---|---|---|
+| Klinik/dokter disetujui, slot terisi (tanpa nama) | baca | baca | baca/ubah | baca | baca |
+| Data izin klinik, SIP | – | – | miliknya | miliknya | baca/putuskan |
+| Nama, telepon, status janji | – | miliknya | klinik ybs. (selama disetujui) | janji miliknya | – |
+| Keluhan, profil kesehatan | – | miliknya | – | pada janjinya, sampai 24 jam setelah selesai | – |
+| Rekam medis | – | miliknya | – | **hanya penulisnya** | – |
+| Tagihan | – | miliknya | klinik ybs. | – | – |
+| Ulasan | baca (nama samar) | tulis | balas | baca | sembunyikan |
+
+Versi lengkap dan batas jujurnya: spesifikasi §5 dan `docs/PRIVACY.md`. Matriks diuji sel demi sel di beberapa berkas pgTAP (`01`, `02`, `04`, `06`, `07`, `08`, dan lainnya di `supabase/tests`; `07_privacy_matrix.test.sql` yang utama).
+
+## 6. Alur booking
 
 ```mermaid
 sequenceDiagram
-  participant U as Pasien/Staf
-  participant App
-  participant FS as Firestore (transaksi)
-  U->>App: pilih dokter, tanggal
-  App->>FS: stream appointments(doctorId, date)
-  App->>App: availableSlots(jadwal, durasi, terpakai, sekarang)
-  U->>App: pilih slot + keluhan
-  App->>FS: runTransaction
-  FS-->>App: get slots/{doctor_date_time}
-  alt slot sudah ada
-    App-->>U: "Slot sudah diambil, pilih jam lain"
-  else kosong
-    App->>FS: set slots/{key}, set appointments/{id} (pending)
-    App-->>U: Booking berhasil
+  actor U as User
+  participant A as Aplikasi
+  participant DB as PostgreSQL
+  actor C as Klinik
+  actor D as Dokter
+  U->>A: pilih dokter dan tanggal
+  A->>DB: available_slots(dokter, tanggal) (boleh anon)
+  DB-->>A: slot kosong (tanpa nama)
+  U->>A: pilih slot, tulis keluhan
+  A->>DB: book(dokter, mulai, keluhan)
+  Note over DB: kunci dokter, batas 3 janji dan 1/klinik/hari,<br/>exclusion constraint rentang waktu tumpang tindih
+  alt slot masih bebas
+    DB-->>A: id janji (uuid); kode booking dibaca terpisah
+  else sudah diambil
+    DB-->>A: slot_taken
   end
+  U->>C: datang, tunjukkan kode/QR
+  C->>DB: check_in(kode) (hari janji WIB)
+  DB-->>A: nomor antrean (realtime)
+  D->>DB: call_next()
+  D->>DB: submit_record(janji, SOAP, resep)
+  DB-->>U: rekam medis di Riwayat; janji selesai
+  C->>DB: create_invoice, pay_invoice
+  U->>DB: add_review (janji selesai)
 ```
 
-### 4.2 Hari pelayanan
+## 7. Status verifikasi klinik
 
 ```mermaid
-flowchart LR
-  P[pending] -->|staf konfirmasi| C[confirmed]
-  P -->|batal| X[cancelled]
-  C -->|check-in → nomor antrean| Q[checked_in]
-  C -->|tidak datang| N[no_show]
-  C -->|batal| X
-  Q -->|dokter panggil| I[in_progress]
-  I -->|simpan rekam medis| D[completed]
-  D -->|buat tagihan| B[invoice unpaid] -->|bayar| PAID[paid]
+stateDiagram-v2
+  [*] --> draft: start_clinic
+  draft --> submitted: submit_clinic
+  submitted --> approved: decide_clinic (4 centang)
+  submitted --> needs_revision: decide_clinic + alasan
+  needs_revision --> submitted: submit_clinic
+  submitted --> rejected: decide_clinic + alasan
+  approved --> suspended: suspend_clinic + alasan (janji mendatang dibatalkan)
+  suspended --> approved: reactivate_clinic
+  rejected --> [*]
 ```
 
-`cancelled` dan `no_show` menghapus `slots/{key}` sehingga jam itu bisa dipesan lagi.
+Dokter punya alur serupa yang lebih pendek: `pending` lalu `approved` atau `rejected`. Mengubah data penting klinik yang sudah disetujui
+dikirim sebagai `clinic_changes` dan diputuskan admin; izin atau SIP kedaluwarsa membuat klinik/dokter otomatis tidak bisa dipesan.
 
-## 5. Tabel transisi status (sumber kebenaran: `core/logic.dart`)
+## 8. Waktu (WIB)
 
-| Dari | Boleh ke |
-|---|---|
-| pending | confirmed, cancelled |
-| confirmed | checked_in, cancelled, no_show |
-| checked_in | in_progress, cancelled |
-| in_progress | completed |
-| completed, cancelled, no_show | — (final) |
+Database menyimpan `timestamptz` (UTC). Semua "hari" bisnis (check-in hanya pada hari janji, antrean per hari, laporan, batas pembatalan malam hari,
+pembersihan) dihitung menurut Asia/Jakarta, di database (`private.today()`, `wib_date`, `wib_ts`) dan di klien (`core/wib.dart`, dibulatkan ke hari WIB, bukan zona perangkat).
+Jam sistem database dapat dimajukan dalam tes lewat `tests.set_clock`.
 
-Pasien hanya boleh `pending/confirmed → cancelled` untuk janjinya sendiri (ditegakkan juga di rules).
+## 9. Pekerjaan terjadwal
 
-## 6. Keamanan (ringkas `firestore.rules`)
+`private.nightly_cleanup()` dijadwalkan lewat `pg_cron` (`cron.schedule('klinikku-nightly-cleanup', '0 18 * * *', ...)` = 01.00 WIB) di migrasi `...0500_appointments.sql`:
+janji terkonfirmasi yang lewat hari menjadi tidak hadir, check-in yang tidak selesai dibatalkan, antrean hari lalu dan kode pasien kedaluwarsa dibersihkan.
+Migrasi membuat ekstensi `pg_cron`; ketersediaannya di proyek hosted paket gratis lihat `docs/SETUP.md` (bagian pg_cron).
 
-- Default **deny**. Semua akses butuh login.
-- `me()` = `users/{auth.uid}`; anggota klinik = `me().clinicId == cid`.
-- Staf = role ∈ {owner, admin, receptionist, doctor}; manajer = {owner, admin}.
-- User tidak bisa mengubah `role`/`clinicId` sendiri. Saat mendaftar hanya boleh role `patient`, atau `owner`
-  bila di batch yang sama membuat klinik dengan `ownerId == uid` (`getAfter`).
-- Manajer bisa mengubah role anggota kliniknya, tapi tidak bisa membuat/menurunkan `owner`.
-- Pasien: baca/buat janji sendiri (`patientId == uid`, status `pending`), batalkan sendiri; baca rekam medis
-  dan tagihan sendiri; tidak bisa membaca data pasien lain.
-- Rekam medis: baca & tulis hanya doctor/admin/owner (+ pasien pemilik, baca saja). Resepsionis tidak bisa membaca.
-- Tagihan: baca & tulis hanya receptionist/admin/owner (+ pasien pemilik, baca saja). Saat bayar, total tidak bisa diubah.
-- Setiap janji baru wajib membuat dokumen kunci slot di transaksi yang sama (`existsAfter`), jadi double-booking ditolak di server, bukan hanya di aplikasi.
-- Diuji: `test/rules/rules.test.mjs` (20 skenario, Firebase Emulator).
+## 10. Pertimbangan paket gratis
 
-## 7. Keputusan & trade-off
+* Database 500 MB, 200 koneksi realtime serentak, 50.000 user aktif/bulan, egress 5 GB; data klinik kecil muat jauh di bawahnya.
+* Realtime hanya untuk `appointments`, `queue_states`, `notifications`, tunduk RLS. Tanpa Storage dan Edge Functions (tanpa unggah file).
+* Proyek dijeda setelah 1 minggu tanpa aktivitas dan tidak ada backup otomatis: backup manual dan cara membangunkan ada di `docs/SETUP.md`.
+* Peta dan pencarian tidak memakai API berbayar: tombol peta membuka aplikasi peta; direktori OSM diimpor sekali ke SQL.
 
-| Keputusan | Alternatif | Alasan |
+## 11. Pengujian
+
+| Lapisan | Tempat | Isi |
 |---|---|---|
-| Firebase tetap | Laravel API + MySQL | Proyek v1 sudah Firebase; tanpa server = biaya & ops minimal untuk dijual ke klinik kecil. Trade-off: logika bisnis kritis bergantung pada rules + transaksi client. |
-| Subcollection per klinik | Field `clinicId` di koleksi global | Rules lebih sederhana & aman; query tidak perlu filter tenant. |
-| `provider` + StreamBuilder | Riverpod/Bloc | Kurva belajar rendah, cukup untuk skala app ini. |
-| Navigator biasa | go_router | Tidak ada deep link/web routing yang dibutuhkan di v2. |
-| Kunci slot via dokumen | Query cek bentrok | Query tidak bisa dibaca di dalam transaksi client; dokumen kunci bisa. |
-| Statistik dihitung di client per hari | Cloud Functions agregat | Tanpa biaya Functions (butuh paket Blaze). Batas: dashboard hanya hari ini. |
+| Database (pgTAP) | `supabase/tests` | matriks akses, verifikasi, booking dan antrean, tagihan, laporan, hapus akun, hak eksekusi fungsi |
+| Unit dan widget | `test/unit`, `test/widget` | logika murni, layar dengan fake, overflow 360 px dan skala teks 2.0 |
+| Integrasi | `test/integration` | terhadap Supabase lokal: login, booking serentak, operasional, ruang kerja dokter, ulasan, hapus akun, alur lengkap |
+| Skrip | `tool/import_osm.test.mjs` | filter dan SQL impor OSM |
+
+Perintah lengkap ada di README.
