@@ -123,15 +123,19 @@ dan jalankan `net stop winnat` lalu `net start winnat` (atau nyalakan ulang komp
 Hanya ada di database **lokal** setelah `supabase start` atau `db reset`. Semua orang, klinik, dan nomor izin **fiktif**.
 Password semua akun: **`KlinikKu-Lokal-2026`**. Jangan pernah memasang data contoh ini ke Supabase sungguhan.
 
+> **Penting:** alamat `@gmail.com` di bawah ini **tidak mengirim email ke Gmail sungguhan**. Akun ini hanya ada di database
+> lokal, jadi kode login muncul di kotak surat uji **http://127.0.0.1:54324** (Mailpit), bukan di inbox Gmail. Login dengan
+> email Gmail yang asli di HP tidak akan berhasil di sini.
+
 | Email | Peran | Keterangan |
 |---|---|---|
-| `pasien1@contoh.test` … `pasien10@contoh.test` | Pasien (10 akun) | Masuk lewat **kode email**, bukan password |
-| `klinik1@contoh.test` … `klinik10@contoh.test` | Klinik (10 akun) | `klinikN` mengelola klinik contoh ke-N (sudah disetujui) |
-| `dokter1@contoh.test` … `dokter10@contoh.test` | Dokter (10 akun) | `dokterN` praktik di klinik ke-N (sudah disetujui, punya jadwal) |
-| `admin@contoh.test` | Admin (1 akun) | Panel admin di tab Akun > **Panel admin** |
+| `pasien1@gmail.com` … `pasien10@gmail.com` | Pasien (10 akun) | Masuk lewat **kode email**, bukan password |
+| `klinik1@gmail.com` … `klinik10@gmail.com` | Klinik (10 akun) | `klinikN` mengelola klinik contoh ke-N (sudah disetujui) |
+| `dokter1@gmail.com` … `dokter10@gmail.com` | Dokter (10 akun) | `dokterN` praktik di klinik ke-N (sudah disetujui, punya jadwal) |
+| `admin1@gmail.com` | Admin (1 akun) | Panel admin di tab Akun > **Panel admin** |
 
 **Cara masuk sebagai pasien:**
-1. Tekan **Masuk**, isi email (misalnya `pasien1@contoh.test`), tekan **Kirim kode ke email**.
+1. Tekan **Masuk**, isi email (misalnya `pasien1@gmail.com`), tekan **Kirim kode ke email**.
 2. Buka http://127.0.0.1:54324, buka email terbaru, salin kode 6 angka.
 3. Masukkan kode di aplikasi.
 
@@ -145,7 +149,7 @@ Password semua akun: **`KlinikKu-Lokal-2026`**. Jangan pernah memasang data cont
 ## 4. Menambah akun baru
 
 Cara di bawah memakai alur aplikasi yang sama seperti nanti di versi online. Di lokal, semua email verifikasi masuk ke
-http://127.0.0.1:54324, jadi email boleh fiktif (misalnya `pasien11@contoh.test`).
+http://127.0.0.1:54324, jadi email boleh fiktif (misalnya `pasien11@gmail.com`).
 
 **Pasien**
 1. Tekan **Masuk**, isi email baru, tekan **Kirim kode ke email**, lalu masukkan kodenya.
@@ -157,7 +161,7 @@ http://127.0.0.1:54324, jadi email boleh fiktif (misalnya `pasien11@contoh.test`
 3. Daftarkan authenticator (pindai QR).
 4. Di layar **Klinik saya**, tekan **Daftarkan klinik**, isi formulir 3 langkah (Data klinik; Izin dan penanggung jawab; Kontak
    dan pernyataan), lalu **Kirim pengajuan**.
-5. Masuk sebagai `admin@contoh.test`, buka **Panel admin** > antrean pemeriksaan, centang empat pemeriksaan, isi sumber nomor
+5. Masuk sebagai `admin1@gmail.com`, buka **Panel admin** > antrean pemeriksaan, centang empat pemeriksaan, isi sumber nomor
    telepon, lalu **Setujui**. Setelah itu klinik muncul untuk pasien.
 
 **Dokter** (diundang klinik, lalu disetujui admin)

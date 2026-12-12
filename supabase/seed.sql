@@ -11,9 +11,9 @@
 --
 -- Semua orang, klinik, dan nomor izin fiktif; nama klinik berawalan "Contoh". Tepat 10 akun per peran dan
 -- 1 admin (dijaga tes supabase/tests/00_0_seed.test.sql). Password semua akun: KlinikKu-Lokal-2026
---   pasien1@contoh.test ... pasien10@contoh.test   (user; di aplikasi masuk lewat kode email, lihat Mailpit)
---   klinik1@contoh.test ... klinik10@contoh.test   (clinic; klinikN mengelola klinik ke-N)
---   dokter1@contoh.test ... dokter10@contoh.test   (doctor; dokterN praktik di klinik ke-N)
+--   pasien1@gmail.com ... pasien10@gmail.com   (user; di aplikasi masuk lewat kode email, lihat Mailpit)
+--   klinik1@gmail.com ... klinik10@gmail.com   (clinic; klinikN mengelola klinik ke-N)
+--   dokter1@gmail.com ... dokter10@gmail.com   (doctor; dokterN praktik di klinik ke-N)
 --   admin@contoh.test                              (admin)
 -- Akun mitra (klinik, dokter, admin) diminta mendaftarkan authenticator (TOTP) pada login pertama.
 
@@ -37,7 +37,7 @@ create temp table seed_accounts (id uuid primary key, email text, role text, ful
 
 insert into seed_accounts
 select ('5eed0000-0000-4000-8000-00000000' || v.grp || lpad(u.n::text, 2, '0'))::uuid,
-       v.prefix || u.n || '@contoh.test', v.role, u.full_name, '08120000' || v.grp || lpad(u.n::text, 2, '0')
+       v.prefix || u.n || '@gmail.com', v.role, u.full_name, '08120000' || v.grp || lpad(u.n::text, 2, '0')
 from (values ('01', 'pasien', 'user', array['Pasien Contoh Ayu', 'Pasien Contoh Bagas', 'Pasien Contoh Citra',
          'Pasien Contoh Dimas', 'Pasien Contoh Eka', 'Pasien Contoh Fajar', 'Pasien Contoh Gita',
          'Pasien Contoh Hendra', 'Pasien Contoh Intan', 'Pasien Contoh Joko']),
@@ -51,7 +51,7 @@ from (values ('01', 'pasien', 'user', array['Pasien Contoh Ayu', 'Pasien Contoh 
 cross join lateral unnest(v.names) with ordinality as u (full_name, n);
 
 insert into seed_accounts values
-  ('5eed0000-0000-4000-8000-000000000401', 'admin@contoh.test', 'admin', 'Admin Contoh', '081200000401');
+  ('5eed0000-0000-4000-8000-000000000401', 'admin1@gmail.com', 'admin', 'Admin Contoh', '081200000401');
 
 -- Trigger on_auth_user_created membuat profil 'user'; peran mitra diisi di bawah.
 with new_users as (
@@ -114,20 +114,20 @@ select ('5eed0000-0000-4000-8000-000000000c' || lpad(p.n::text, 2, '0'))::uuid,
   'CONTOH/IZIN/' || lpad(p.n::text, 3, '0'), lpad(p.n::text, 13, '0'), a.full_name,
   'CONTOH/SIP/PJ' || lpad(p.n::text, 2, '0'), current_date + 400, o.full_name, o.phone, now()
 from seed_practice p
-join seed_accounts a on a.email = 'dokter' || p.n || '@contoh.test'
-join seed_accounts o on o.email = 'klinik' || p.n || '@contoh.test';
+join seed_accounts a on a.email = 'dokter' || p.n || '@gmail.com'
+join seed_accounts o on o.email = 'klinik' || p.n || '@gmail.com';
 
 insert into public.doctors (id, clinic_id, user_id, name, specialty_id, fee, slot_minutes, bio, status, verified_at)
 select ('5eed0000-0000-4000-8000-000000000d' || lpad(p.n::text, 2, '0'))::uuid,
   ('5eed0000-0000-4000-8000-000000000c' || lpad(p.n::text, 2, '0'))::uuid,
   a.id, a.full_name, s.id, p.fee, 30, 'Dokter fiktif untuk pengembangan lokal.', 'approved', now()
 from seed_practice p
-join seed_accounts a on a.email = 'dokter' || p.n || '@contoh.test'
+join seed_accounts a on a.email = 'dokter' || p.n || '@gmail.com'
 join public.specialties s on s.name = p.specialty;
 
 insert into public.doctor_licenses (doctor_id, email, sip, sip_expires_on)
 select ('5eed0000-0000-4000-8000-000000000d' || lpad(n::text, 2, '0'))::uuid,
-  'dokter' || n || '@contoh.test', 'CONTOH/SIP/D' || lpad(n::text, 2, '0'), current_date + 500
+  'dokter' || n || '@gmail.com', 'CONTOH/SIP/D' || lpad(n::text, 2, '0'), current_date + 500
 from seed_practice;
 
 insert into public.doctor_sessions (doctor_id, weekday, start_time, end_time)

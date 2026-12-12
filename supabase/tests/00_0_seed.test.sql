@@ -1,6 +1,6 @@
 -- Isi seed.sql setelah `db reset`: tepat 10 pasien, 10 klinik, 10 dokter, 1 admin, 10 klinik dan 10 dokter approved.
 -- Hanya baris milik seed (awalan id 5eed0000-) yang dihitung, sehingga akun tetap dari 00_helpers.sql (di-commit,
--- @uji.klinikku.invalid) dan sisa tes integrasi (@contoh.test berakhiran angka waktu) tidak memengaruhi hitungan.
+-- @uji.klinikku.invalid) dan sisa tes integrasi (@gmail.com berakhiran angka waktu) tidak memengaruhi hitungan.
 -- Berkas ini sengaja berurutan sebelum 00_helpers.sql dan tidak bergantung padanya.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -15,8 +15,8 @@ select results_eq($$select role, count(*)::int from seed_profiles group by role 
 
 -- Email persis seperti yang didokumentasikan.
 select set_eq($$select email::text from seed_profiles$$,
-  $$select p || n || '@contoh.test' from unnest(array['pasien', 'klinik', 'dokter']) p, generate_series(1, 10) n
-    union all select 'admin@contoh.test'$$, 'daftar email seed');
+  $$select p || n || '@gmail.com' from unnest(array['pasien', 'klinik', 'dokter']) p, generate_series(1, 10) n
+    union all select 'admin1@gmail.com'$$, 'daftar email seed');
 -- Tidak ada akun contoh lain (mis. sisa seed lama) dengan pola email seed di luar id seed.
 select is_empty($$select email::text from auth.users
   where email ~ '^(pasien|klinik|dokter|admin)[0-9]{0,2}@contoh\.test$' and id::text not like '5eed0000-%'$$,
