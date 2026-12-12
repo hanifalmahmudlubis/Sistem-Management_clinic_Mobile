@@ -30,35 +30,147 @@ Flutter 3.47 / Dart 3.9 (`provider`, `go_router`, `intl`), Supabase (PostgreSQL 
 `google_sign_in`. Tanpa Firebase, tanpa server sendiri, tanpa Edge Functions, tanpa Storage. Target utama Android; web dipakai
 klinik dan admin di komputer. Kode iOS ada tetapi tidak diuji.
 
-## Mulai cepat (lokal)
+## 1. Menjalankan pertama kali (lokal)
 
-Prasyarat: Flutter SDK, Docker Desktop, Node 22 (untuk CLI Supabase dan skrip impor), Java 17 + Android SDK 37 untuk build Android.
+Semua langkah di bawah berjalan di komputer sendiri, gratis, tanpa akun Supabase sungguhan.
+
+**Prasyarat** (pasang sekali): Flutter SDK, Docker Desktop, Node.js 22, Git. Untuk build Android: Java 17 dan Android SDK 37.
+Di HP: aplikasi authenticator seperti Google Authenticator atau Microsoft Authenticator (untuk akun klinik, dokter, admin).
+
+1. **Nyalakan Docker Desktop** dan tunggu sampai statusnya *running*.
+2. **Ambil kode dan pindah ke branch `development`:**
+   ```bash
+   git clone https://github.com/hanifalmahmudlubis/Sistem-Management_clinic_Mobile.git
+   cd Sistem-Management_clinic_Mobile
+   git checkout development
+   ```
+3. **Nyalakan Supabase lokal.** Pertama kali akan mengunduh image Docker (sekitar 3–4 GB, beberapa menit). Perintah ini sekaligus
+   membuat semua tabel dari `supabase/migrations` dan mengisi data contoh dari `supabase/seed.sql`.
+   ```bash
+   npx supabase@3.5.0 start
+   ```
+4. **Lihat kunci lokal:**
+   ```bash
+   npx supabase@3.5.0 status
+   ```
+   Catat nilai `ANON_KEY` (kunci publik lokal). **Jangan** memakai `SERVICE_ROLE_KEY` atau `SECRET_KEY` di aplikasi.
+5. **Buat berkas konfigurasi lokal** dari contoh, lalu isi `SUPABASE_ANON_KEY` dengan nilai dari langkah 4:
+   ```bash
+   cp config/example.json config/local.json          # Git Bash / macOS / Linux
+   Copy-Item config\example.json config\local.json   # PowerShell
+   ```
+   Isi `SUPABASE_URL` sesuai tempat aplikasi berjalan:
+
+   | Aplikasi dijalankan di | `SUPABASE_URL` |
+   |---|---|
+   | Emulator Android | `http://10.0.2.2:54321` (bawaan contoh) |
+   | Chrome (web) atau Windows | `http://127.0.0.1:54321` |
+   | HP Android lewat kabel USB | `http://127.0.0.1:54321`, lalu jalankan `adb reverse tcp:54321 tcp:54321` |
+
+   `config/local.json` tidak ikut ter-commit. `GOOGLE_WEB_CLIENT_ID` boleh kosong; tombol Google akan disembunyikan.
+6. **Unduh paket Flutter lalu jalankan aplikasi:**
+   ```bash
+   flutter pub get
+   flutter run --dart-define-from-file=config/local.json              # emulator atau HP yang tersambung
+   flutter run -d chrome --dart-define-from-file=config/local.json    # di browser
+   ```
+7. **Masuk dengan akun contoh** (lihat bagian 3).
+
+Alamat penting saat Supabase lokal menyala:
+
+| Alamat | Isi |
+|---|---|
+| http://127.0.0.1:54324 | **Kotak surat uji (Mailpit):** semua email kode login dan kode verifikasi lokal muncul di sini |
+| http://127.0.0.1:54323 | **Supabase Studio:** lihat isi tabel, jalankan SQL |
+
+## 2. Menjalankan selanjutnya (sehari-hari)
 
 ```bash
-npx supabase@3.5.0 start                 # database, Auth, Realtime, dan kotak surat uji lokal (Docker)
-npx supabase@3.5.0 status                # tampilkan URL dan anon key lokal
-cp config/example.json config/local.json # isi SUPABASE_ANON_KEY dari status; config/local.json tidak di-commit
-flutter pub get
+# 1. Nyalakan Docker Desktop, lalu:
+npx supabase@3.5.0 start
+# 2. Jalankan aplikasi (perintah yang sama seperti langkah 6 di atas):
 flutter run --dart-define-from-file=config/local.json
+# 3. Selesai bekerja (opsional, menghemat memori; data tetap tersimpan):
+npx supabase@3.5.0 stop
 ```
 
-Untuk emulator Android, `SUPABASE_URL` = `http://10.0.2.2:54321` (bawaan contoh); untuk web/desktop pakai `http://127.0.0.1:54321`.
-Email kode login lokal muncul di kotak surat uji http://127.0.0.1:54324. `npx supabase@3.5.0 db reset` mengisi data contoh dari
-`supabase/seed.sql` (baca peringatan di berkas itu: hanya untuk lokal).
+Perintah lain yang sering dipakai:
 
-Akun contoh, password semuanya `KlinikKu-Lokal-2026`. Semua data fiktif; 10 klinik dan 10 dokter sudah disetujui:
+| Kebutuhan | Perintah |
+|---|---|
+| Ambil perubahan terbaru dari GitHub | `git pull` lalu `flutter pub get` |
+| Ada migrasi baru atau data ingin dikembalikan ke kondisi awal | `npx supabase@3.5.0 db reset` (menghapus semua data lokal, lalu mengisi ulang data contoh; authenticator akun contoh juga terhapus) |
+| Lihat kunci lokal lagi | `npx supabase@3.5.0 status` |
+| Hot reload saat aplikasi berjalan | tekan `r` di terminal (`R` untuk restart penuh) |
 
-| Akun | Peran | Cara masuk di aplikasi |
+Bila `supabase start` gagal karena port 54321–54324 sudah dipakai atau dipesan Windows, buka PowerShell **sebagai Administrator**
+dan jalankan `net stop winnat` lalu `net start winnat` (atau nyalakan ulang komputer), lalu ulangi `supabase start`.
+
+## 3. Akun contoh dan password
+
+Hanya ada di database **lokal** setelah `supabase start` atau `db reset`. Semua orang, klinik, dan nomor izin **fiktif**.
+Password semua akun: **`KlinikKu-Lokal-2026`**. Jangan pernah memasang data contoh ini ke Supabase sungguhan.
+
+| Email | Peran | Keterangan |
 |---|---|---|
-| `pasien1@contoh.test` ... `pasien10@contoh.test` | pasien | kode email (lihat kotak surat uji), tanpa password |
-| `klinik1@contoh.test` ... `klinik10@contoh.test` | klinik ke-N | email + password, lalu authenticator |
-| `dokter1@contoh.test` ... `dokter10@contoh.test` | dokter di klinik ke-N | email + password, lalu authenticator |
-| `admin@contoh.test` | admin | email + password, lalu authenticator |
+| `pasien1@contoh.test` … `pasien10@contoh.test` | Pasien (10 akun) | Masuk lewat **kode email**, bukan password |
+| `klinik1@contoh.test` … `klinik10@contoh.test` | Klinik (10 akun) | `klinikN` mengelola klinik contoh ke-N (sudah disetujui) |
+| `dokter1@contoh.test` … `dokter10@contoh.test` | Dokter (10 akun) | `dokterN` praktik di klinik ke-N (sudah disetujui, punya jadwal) |
+| `admin@contoh.test` | Admin (1 akun) | Panel admin di tab Akun > **Panel admin** |
 
-Akun klinik, dokter, dan admin belum punya authenticator: pada login pertama aplikasi meminta pendaftaran TOTP (pindai QR
-dengan Google Authenticator atau sejenis). `db reset` menghapus pendaftaran itu.
+**Cara masuk sebagai pasien:**
+1. Tekan **Masuk**, isi email (misalnya `pasien1@contoh.test`), tekan **Kirim kode ke email**.
+2. Buka http://127.0.0.1:54324, buka email terbaru, salin kode 6 angka.
+3. Masukkan kode di aplikasi.
 
-Memasang ke proyek Supabase sungguhan, Google, SMTP, admin pertama, backup, dan rilis: **`docs/SETUP.md`**.
+**Cara masuk sebagai klinik, dokter, atau admin:**
+1. Tekan **Masuk** > **Saya klinik, dokter, atau admin**, isi email dan password `KlinikKu-Lokal-2026`.
+2. Login pertama: aplikasi menampilkan QR. Pindai dengan aplikasi authenticator di HP, lalu masukkan 6 angka yang muncul.
+3. Login berikutnya: cukup email, password, lalu kode dari authenticator.
+
+`db reset` menghapus pendaftaran authenticator, jadi setelah reset langkah 2 diulang (hapus entri lama di aplikasi authenticator).
+
+## 4. Menambah akun baru
+
+Cara di bawah memakai alur aplikasi yang sama seperti nanti di versi online. Di lokal, semua email verifikasi masuk ke
+http://127.0.0.1:54324, jadi email boleh fiktif (misalnya `pasien11@contoh.test`).
+
+**Pasien**
+1. Tekan **Masuk**, isi email baru, tekan **Kirim kode ke email**, lalu masukkan kodenya.
+2. Lengkapi nama, nomor HP, dan persetujuan data. Akun pasien langsung jadi; tidak perlu persetujuan admin.
+
+**Klinik** (butuh persetujuan admin)
+1. Tekan **Masuk** > **Saya klinik, dokter, atau admin** > **Daftarkan klinik**. Isi email dan password minimal 12 karakter.
+2. Masukkan kode verifikasi dari kotak surat uji, lalu masuk lagi dengan email dan password.
+3. Daftarkan authenticator (pindai QR).
+4. Di layar **Klinik saya**, tekan **Daftarkan klinik**, isi formulir 3 langkah (Data klinik; Izin dan penanggung jawab; Kontak
+   dan pernyataan), lalu **Kirim pengajuan**.
+5. Masuk sebagai `admin@contoh.test`, buka **Panel admin** > antrean pemeriksaan, centang empat pemeriksaan, isi sumber nomor
+   telepon, lalu **Setujui**. Setelah itu klinik muncul untuk pasien.
+
+**Dokter** (diundang klinik, lalu disetujui admin)
+1. Masuk sebagai klinik, buka **Kelola dokter** > **Tambah dokter**. Isi nama, spesialisasi, SIP, dan **email dokter**. Atur
+   jadwal praktiknya lewat tombol **Jadwal**.
+2. Tekan **Kode undangan** pada dokter itu (berlaku 7 hari, sekali pakai), lalu **Salin** dan berikan ke dokternya.
+3. Dokter mendaftar lewat **Daftarkan klinik** di halaman mitra **dengan email yang sama persis** (tombolnya sama untuk semua
+   mitra), memverifikasi email, mendaftarkan authenticator, lalu membuka tab **Akun** > **Saya dokter** dan memasukkan kode undangan.
+4. Admin membuka dokter itu di Panel admin, menelepon dokternya untuk mengonfirmasi email, mencentang konfirmasi, lalu **Setujui**.
+
+**Admin** (hanya pemilik proyek)
+Admin tidak bisa dibuat dari aplikasi. Daftar dulu sebagai mitra (langkah 1–3 bagian Klinik, tanpa mendaftarkan klinik), lalu
+jalankan `supabase/snippets/make_admin.sql` setelah mengganti `GANTI_DENGAN_EMAIL_ANDA` dengan email akun itu:
+* **Lokal:** buka Studio http://127.0.0.1:54323 > SQL Editor, tempel isi berkas, jalankan.
+* **Online:** Supabase Dashboard > SQL Editor (lihat `docs/SETUP.md` bagian 7).
+
+Satu akun hanya bisa punya satu peran: akun yang sudah dipakai sebagai pasien tidak bisa menjadi klinik, dokter, atau admin.
+Pakai email lain untuk tiap peran.
+
+**Menambah akun contoh permanen di `seed.sql`** tidak disarankan: tes `supabase/tests/00_0_seed.test.sql` memastikan jumlahnya
+tepat 10 pasien, 10 klinik, 10 dokter, dan 1 admin. Bila tetap diubah, perbarui tes itu juga, lalu `npx supabase@3.5.0 db reset`.
+
+## Memasang online
+
+Memasang ke proyek Supabase sungguhan, login Google, SMTP, admin pertama, backup, dan rilis APK: **`docs/SETUP.md`**.
 
 ## Menjalankan tes
 
